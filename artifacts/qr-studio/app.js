@@ -1092,8 +1092,8 @@
       el('input', { class: 'input', id: 'loginEmail', type: 'email', placeholder: 'you@example.com', value: email })
     ]);
     const step2 = el('div', { class: 'login-step hidden' }, [
-      el('p', { class: 'modal-text', text: 'Enter the code from the e-mail.' }),
-      el('input', { class: 'input mono big', id: 'loginCode', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '000000', maxlength: 8 })
+      el('p', { class: 'modal-text', text: 'Enter the code from the e-mail. If the mail only has a button or link: right-click it, copy the link and paste it here. Don’t open it, a link works only once.' }),
+      el('input', { class: 'input mono big', id: 'loginCode', autocomplete: 'one-time-code', placeholder: 'code or link', spellcheck: 'false' })
     ]);
     const note = el('p', { class: 'field-help' });
     wrap.append(step1, step2, note);

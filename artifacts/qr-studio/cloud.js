@@ -35,6 +35,7 @@
           state.email = (session && session.user && session.user.email) || '';
           if (!session) { state.owner = false; emit(); }
         });
+        await takeSessionFromLink();
         const { data } = await client.auth.getSession();
         state.email = (data && data.session && data.session.user && data.session.user.email) || '';
         state.ready = true;
@@ -44,6 +45,37 @@
       });
     }
     return clientPromise;
+  }
+
+  /* The login mail may carry a link instead of (or next to) the code. When that
+     link is clicked and Supabase may redirect back here, the session arrives in
+     the URL hash (#access_token=…). Take it, then strip it so it never lingers
+     in the address bar or the studio's own #tab= / #d= state. */
+  async function takeSessionFromLink() {
+    const hash = location.hash || '';
+    if (!/access_token=|error_description=/.test(hash)) return;
+    const p = new URLSearchParams(hash.slice(1));
+    history.replaceState(null, '', location.pathname + location.search);
+    if (p.get('access_token') && p.get('refresh_token')) {
+      try {
+        await client.auth.setSession({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token') });
+      } catch (e) { /* fall through to the normal login */ }
+    }
+  }
+
+  /* A pasted login link → its one-time token hash, or null for a plain code. */
+  function linkToken(text) {
+    const s = String(text || '').trim();
+    if (!/^https?:\/\//i.test(s)) return null;
+    try {
+      const u = new URL(s);
+      const hash = u.searchParams.get('token_hash') || u.searchParams.get('token');
+      if (!hash) return null;
+      const t = u.searchParams.get('type');
+      return { token_hash: hash, type: t === 'magiclink' || t === 'email' ? t : 'magiclink' };
+    } catch (e) {
+      return null;
+    }
   }
 
   async function refreshOwner() {
@@ -74,7 +106,10 @@
     await ready();
     const clean = String(email || '').trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) return { ok: false, error: 'Enter a valid e-mail address.' };
-    const { error } = await client.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: false } });
+    const { error } = await client.auth.signInWithOtp({
+      email: clean,
+      options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname }
+    });
     if (error) return { ok: false, error: authMessage(error) };
     U.store.set('qrstudio.email', clean);
     return { ok: true };
@@ -82,9 +117,12 @@
 
   async function verifyCode(email, token) {
     await ready();
+    const link = linkToken(token);
     const code = String(token || '').replace(/\D/g, '');
-    if (code.length < 6) return { ok: false, error: 'The code is six digits.' };
-    const { error } = await client.auth.verifyOtp({ email: String(email || '').trim(), token: code, type: 'email' });
+    if (!link && code.length < 6) return { ok: false, error: 'Enter the six-digit code, or paste the link from the e-mail.' };
+    const { error } = link
+      ? await client.auth.verifyOtp(link)
+      : await client.auth.verifyOtp({ email: String(email || '').trim(), token: code, type: 'email' });
     if (error) return { ok: false, error: authMessage(error) };
     state.email = String(email || '').trim();
     const owner = await refreshOwner();
