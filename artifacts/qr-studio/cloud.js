@@ -102,17 +102,50 @@
     return msg || 'Login failed.';
   }
 
-  async function sendCode(email) {
-    await ready();
-    const clean = String(email || '').trim();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) return { ok: false, error: 'Enter a valid e-mail address.' };
-    const { error } = await client.auth.signInWithOtp({
-      email: clean,
-      options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname }
-    });
-    if (error) return { ok: false, error: authMessage(error) };
-    U.store.set('qrstudio.email', clean);
-    return { ok: true };
+  /* Supabase's built-in mailer sends only a couple of login mails per hour.
+     One request at a time, a pause after every mail, and a long pause after a
+     429 — remembered across reloads so a refresh can't burn the quota again. */
+  const WAIT_KEY = 'qrstudio.mailWaitUntil';
+  const WAIT_AFTER_MAIL = 60 * 1000;
+  const WAIT_AFTER_LIMIT = 60 * 60 * 1000;
+  let sending = null;
+
+  const mailWait = () => Math.max(0, (Number(U.store.get(WAIT_KEY, 0)) || 0) - Date.now());
+  const clock = ms => new Date(Date.now() + ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  function waitMessage(ms) {
+    if (ms > 2 * 60 * 1000) {
+      return `Too many login mails — try again in about ${ms > 50 * 60 * 1000 ? 'an hour' : Math.ceil(ms / 60000) + ' minutes'} (after ${clock(ms)}). If you still have an earlier login mail, use its code or link.`;
+    }
+    return `A login mail was just sent. Wait ${Math.ceil(ms / 1000)} s before asking for another one.`;
+  }
+  const isRateLimit = error => !!error && (error.status === 429 || /rate.?limit|over_email_send|too many|only request this after/i.test(`${error.code || ''} ${error.message || ''}`));
+
+  function sendCode(email) {
+    if (sending) return sending;
+    sending = (async () => {
+      const clean = String(email || '').trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) return { ok: false, error: 'Enter a valid e-mail address.' };
+      const left = mailWait();
+      if (left > 0) return { ok: false, error: waitMessage(left), wait: left };
+      await ready();
+      const { error } = await client.auth.signInWithOtp({
+        email: clean,
+        options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname }
+      });
+      if (error) {
+        if (isRateLimit(error)) {
+          const s = /after (\d+) seconds?/i.exec(error.message || '');
+          const wait = s ? Number(s[1]) * 1000 : WAIT_AFTER_LIMIT;
+          U.store.set(WAIT_KEY, Date.now() + wait);
+          return { ok: false, error: waitMessage(wait), wait };
+        }
+        return { ok: false, error: authMessage(error) };
+      }
+      U.store.set('qrstudio.email', clean);
+      U.store.set(WAIT_KEY, Date.now() + WAIT_AFTER_MAIL);
+      return { ok: true };
+    })().finally(() => { sending = null; });
+    return sending;
   }
 
   async function verifyCode(email, token) {
@@ -240,7 +273,7 @@
 
   QS.cloud = {
     SUPABASE_URL, SUPABASE_KEY, BUCKET, SHORT_BASE, MAX_UPLOAD,
-    state, ready, onChange, sendCode, verifyCode, signOut, refreshOwner,
+    state, ready, onChange, sendCode, mailWait, waitMessage, verifyCode, signOut, refreshOwner,
     list, save, remove, reset, batchCreate, batchCodes, stats, exportScans, files,
     upload, deleteFiles, publicURL, shortURL, slimDesign, rpc,
     get client() { return client; }

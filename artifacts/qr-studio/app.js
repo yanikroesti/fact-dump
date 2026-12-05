@@ -1096,43 +1096,75 @@
       el('input', { class: 'input mono big', id: 'loginCode', autocomplete: 'one-time-code', placeholder: 'code or link', spellcheck: 'false' })
     ]);
     const note = el('p', { class: 'field-help' });
-    wrap.append(step1, step2, note);
+    const haveMail = el('button', { class: 'btn ghost small', type: 'button', text: 'I already have a login mail' });
+    wrap.append(step1, step2, note, haveMail);
     let sent = false;
+    let busy = false;
+    let timer = null;
+    const primary = () => qs('#modal .modal-foot .btn.primary');
+    const toCodeStep = () => {
+      sent = true;
+      clearInterval(timer);
+      step1.classList.add('hidden');
+      step2.classList.remove('hidden');
+      haveMail.classList.add('hidden');
+      const btn = primary();
+      if (btn) { btn.disabled = false; btn.textContent = 'Log in'; }
+      qs('#loginCode').focus();
+    };
+    haveMail.addEventListener('click', () => { note.textContent = ''; toCodeStep(); });
+    /* Keep "Send code" locked while the mail quota is resting, with a countdown. */
+    const lockSend = () => {
+      clearInterval(timer);
+      const tick = () => {
+        const btn = primary();
+        if (!btn || sent) return clearInterval(timer);
+        const left = QS.cloud.mailWait();
+        if (left <= 0) { clearInterval(timer); btn.disabled = false; btn.textContent = 'Send code'; return; }
+        btn.disabled = true;
+        btn.textContent = left > 120000 ? `Wait ${Math.ceil(left / 60000)} min` : `Wait ${Math.ceil(left / 1000)} s`;
+      };
+      tick();
+      timer = setInterval(tick, 1000);
+    };
     const m = UI.modal({
       title: 'Owner login',
       body: wrap,
+      onClose: () => clearInterval(timer),
       actions: [
         { label: 'Cancel' },
         {
           label: 'Send code', primary: true, onClick: async (close) => {
-            const btn = qs('#modal .modal-foot .btn.primary');
+            if (busy) return;
+            const btn = primary();
             const mail = qs('#loginEmail').value.trim();
-            if (!sent) {
-              btn.disabled = true;
-              btn.textContent = 'Sending…';
-              const res = await QS.cloud.sendCode(mail);
-              btn.disabled = false;
-              if (!res.ok) { note.textContent = res.error; btn.textContent = 'Send code'; return; }
-              sent = true;
-              step1.classList.add('hidden');
-              step2.classList.remove('hidden');
-              note.textContent = 'Code sent. It is valid for a few minutes.';
-              btn.textContent = 'Log in';
-              qs('#loginCode').focus();
-              return;
-            }
+            busy = true;
             btn.disabled = true;
-            const res = await QS.cloud.verifyCode(mail, qs('#loginCode').value);
-            btn.disabled = false;
-            if (!res.ok) { note.textContent = res.error; return; }
-            close();
-            toast('Logged in');
-            paintOwnerChip();
-            renderDynamicPanel();
+            try {
+              if (!sent) {
+                btn.textContent = 'Sending…';
+                const res = await QS.cloud.sendCode(mail);
+                if (!res.ok) { note.textContent = res.error; btn.textContent = 'Send code'; btn.disabled = false; lockSend(); return; }
+                toCodeStep();
+                note.textContent = 'Mail sent. Enter the code, or paste the link from it.';
+                return;
+              }
+              const res = await QS.cloud.verifyCode(mail, qs('#loginCode').value);
+              if (!res.ok) { note.textContent = res.error; return; }
+              close();
+              toast('Logged in');
+              paintOwnerChip();
+              renderDynamicPanel();
+            } finally {
+              busy = false;
+              if (sent && primary()) primary().disabled = false;
+            }
           }
         }
       ]
     });
+    const left = QS.cloud.mailWait();
+    if (left > 0) { note.textContent = QS.cloud.waitMessage(left); lockSend(); }
     return m;
   }
 
