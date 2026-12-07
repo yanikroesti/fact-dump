@@ -2,6 +2,16 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "redirects": [
     {
+      "source": "/artifacts/nin_bis_3_4_2026_12_11_lernpaket.html",
+      "destination": "https://schule.yanikroesti.ch/lernpakete/nin_bis_3_4_2026_12_11_lernpaket.html",
+      "permanent": false
+    },
+    {
+      "source": "/artifacts/abu_initiative_referendum_2026_12_lernpaket.html",
+      "destination": "https://schule.yanikroesti.ch/lernpakete/abu_initiative_referendum_2026_12_lernpaket.html",
+      "permanent": false
+    },
+    {
       "source": "/",
       "has": [
         {
