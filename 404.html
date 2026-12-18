@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b1424">
+<title>404 · Sunken page</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1d2e'/%3E%3Cpath d='M6 34c7-6 13-6 19 0s12 6 19 0 13-6 14-3v25H6z' fill='%2338c6d9'/%3E%3C/svg%3E">
+<meta name="description" content="404 page with real water physics: grab the glass digits, throw them back in, drag the window and the tank sloshes.">
+<style>
+:root{
+  --bg:#0b1424;--fg:#e8f2f7;--mut:#8fb1c2;--acc:#38c6d9;--acc-fg:#04212a;
+  --glass:rgba(12,28,46,.6);--line:rgba(170,220,240,.16);--btn:rgba(255,255,255,.06);--btn-h:rgba(255,255,255,.13);
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,Menlo,monospace;
+}
+@media (prefers-color-scheme: light){
+  :root{--bg:#eaf3f7;--fg:#0d2433;--mut:#4d6d7e;--acc:#0e8ea5;--acc-fg:#fff;
+  --glass:rgba(255,255,255,.64);--line:rgba(13,60,80,.15);--btn:rgba(13,50,70,.05);--btn-h:rgba(13,50,70,.11)}
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--sans);-webkit-tap-highlight-color:transparent}
+body{touch-action:none;overscroll-behavior:none}
+#stage{position:fixed;inset:0;transform-origin:50% 50%}
+body.tilt #stage{border-radius:18px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45),0 0 0 1px var(--line)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+#gl.can-grab{cursor:grab}#gl.grabbing{cursor:grabbing}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+body.nogl .sr{position:fixed;inset:0;width:auto;height:auto;clip:auto;white-space:normal;display:grid;place-content:center;text-align:center;padding:24px}
+body.nogl .sr h1{font-size:clamp(28px,6vw,60px);margin:0 0 12px;letter-spacing:-.02em}
+body.nogl .sr p{color:var(--mut);max-width:600px;margin:0 auto 110px;line-height:1.5}
+body.nogl #panel,body.nogl #motion{display:none}
+#top{position:fixed;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:flex;gap:10px;align-items:center;font:12px/1 var(--mono);color:var(--mut);z-index:5;max-width:calc(100vw - 28px)}
+#path{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100vw - 140px)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.seg button{font:inherit;color:var(--mut);background:none;border:0;padding:6px 9px;cursor:pointer}
+.seg button[aria-pressed=true]{color:var(--fg);background:var(--btn-h)}
+#cta{position:fixed;left:50%;top:60%;transform:translateX(-50%);z-index:4;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 24px)}
+#home{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:999px;background:var(--acc);color:var(--acc-fg);font:600 15px/1 var(--sans);text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:transform .15s,box-shadow .15s;white-space:nowrap}
+#home:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(0,0,0,.32)}
+#home svg{width:16px;height:16px}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#motion{font:500 13px/1 var(--sans);color:var(--fg);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:9px 14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);cursor:pointer}
+#panel{position:fixed;right:16px;top:16px;width:252px;z-index:6;background:var(--glass);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.28);font-size:13px;user-select:none;-webkit-user-select:none;touch-action:none}
+#panel header{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;cursor:move}
+#panel header b{flex:1;font-weight:650;letter-spacing:.01em}
+#panel header .dots{width:14px;height:14px;opacity:.5;flex:none}
+#tog{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--btn);color:var(--fg);cursor:pointer;display:grid;place-items:center;padding:0}
+#tog svg{width:14px;height:14px;transition:transform .2s}
+#panel.collapsed #tog svg{transform:rotate(180deg)}
+#panel .body{padding:0 10px 10px;display:grid;gap:9px}
+#panel.collapsed .body{display:none}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.b{font:500 12px/1.15 var(--sans);color:var(--fg);background:var(--btn);border:1px solid var(--line);border-radius:9px;padding:8px 3px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;touch-action:manipulation;text-align:center}
+.b:hover{background:var(--btn-h)}.b:active{transform:translateY(1px)}
+.b[aria-pressed=true]{background:var(--acc);color:var(--acc-fg);border-color:transparent}
+.b kbd{font:10px/1 var(--mono);opacity:.55}
+label.sl{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:center;color:var(--mut);font-size:12px}
+label.sl output{font:11px var(--mono);color:var(--fg)}
+label.sl input{grid-column:1/-1;width:100%;margin:2px 0 0;accent-color:var(--acc);touch-action:pan-x}
+.hint{font:10.5px/1.45 var(--mono);color:var(--mut);white-space:pre-line}
+@media (max-width:640px){#panel{right:10px;top:auto;bottom:max(10px,env(safe-area-inset-bottom));width:min(252px,calc(100vw - 20px))}}
+@media (prefers-reduced-motion: reduce){#home,#tog svg{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="gl" aria-hidden="true"></canvas></div>
+<main class="sr" id="txt"><h1 id="h1">Diese Seite ist baden gegangen.</h1><p id="sub"></p></main>
+<div id="top"><span id="path">404</span><span class="seg" role="group" id="langs"><button id="lde" type="button" lang="de">DE</button><button id="len" type="button" lang="en">EN</button></span></div>
+<div id="cta"><a id="home" href="/"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg><span id="homet">Zurück zu /dump</span></a>
+<button id="motion" type="button" hidden></button></div>
+<section id="panel">
+  <header id="ph"><svg class="dots" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><circle cx="4" cy="3" r="1.3"/><circle cx="10" cy="3" r="1.3"/><circle cx="4" cy="7" r="1.3"/><circle cx="10" cy="7" r="1.3"/><circle cx="4" cy="11" r="1.3"/><circle cx="10" cy="11" r="1.3"/></svg><b id="pt">Becken</b><button id="tog" type="button" aria-expanded="true" aria-controls="pb"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m3 9 4-4 4 4"/></svg></button></header>
+  <div class="body" id="pb">
+    <div class="grid">
+      <button class="b" id="bw" type="button"><span></span><kbd>W</kbd></button>
+      <button class="b" id="bs" type="button"><span></span><kbd>S</kbd></button>
+      <button class="b" id="bt" type="button" aria-pressed="false"><span></span><kbd>T</kbd></button>
+      <button class="b" id="bd" type="button"><span></span><kbd>D</kbd></button>
+      <button class="b" id="bb" type="button"><span></span><kbd>B</kbd></button>
+      <button class="b" id="bm" type="button" aria-pressed="true"><span></span><kbd>M</kbd></button>
+    </div>
+    <label class="sl"><span id="llv"></span><output id="olv"></output><input id="lv" type="range" min="15" max="90" step="1"></label>
+    <label class="sl"><span id="lgr"></span><output id="ogr"></output><input id="gr" type="range" min="0.2" max="2.5" step="0.05" value="1"></label>
+    <div class="row2"><button class="b" id="br" type="button"><span></span><kbd>R</kbd></button><button class="b" id="bf" type="button"><span></span><kbd>F</kbd></button></div>
+    <div class="hint" id="hint"></div>
+  </div>
+</section>
+<script>
+'use strict';
+(() => {
+/* ============ §1 config, text, helpers ============ */
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const rnd = (a, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('s404.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('s404.' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const Q = new URLSearchParams(location.search);
+const webdriver = !!navigator.webdriver;
+const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
+let reduced = mqReduce.matches;
+const coarse = matchMedia('(pointer: coarse)').matches;
+const mqLight = matchMedia('(prefers-color-scheme: light)');
+const isDump = /(^|\.)dump\.yanikroesti\.ch$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+
+const TXT = {
+  de: {
+    title: '404 – Diese Seite ist baden gegangen',
+    h1: 'Diese Seite ist baden gegangen.',
+    subD: 'Pack eine Glasziffer, heb sie aus dem Wasser und wirf sie zurück. Zieh das Browserfenster schnell hin und her – das ganze Becken schwappt mit.',
+    subM: 'Pack eine Glasziffer und wirf sie zurück ins Wasser. Schüttle oder kipp dein Handy – das ganze Becken schwappt mit.',
+    subB: 'Pack eine Glasziffer, heb sie aus dem Wasser und wirf sie zurück. Drück S – das ganze Becken schwappt. Mit gesenkten Brave-Shields geht das auch durchs Fensterziehen.',
+    homeDump: 'Zurück zu /dump', home: 'Zur Startseite',
+    p404: 'Fehler 404 · Seite nicht gefunden', pMiss: p => 'Fehler 404 · ' + p + ' gibt es nicht',
+    lang: 'Sprache', panel: 'Becken', collapse: 'Panel ein- oder ausklappen',
+    wave: 'Welle', shake: 'Schütteln', tilt: 'Kippen', toss: 'Ziffer werfen', bubbles: 'Blasen', sound: 'Ton',
+    level: 'Wasserstand', grav: 'Schwerkraft', reset: 'Zurücksetzen', full: 'Vollbild',
+    motion: 'Bewegung erlauben', motionNo: 'Bewegung nicht erlaubt',
+    hint: 'Tasten: W Welle · S Schütteln · T Kippen · D Ziffer · B Blasen · M Ton · R Reset · F Vollbild · ← → schubsen',
+    brave: 'Brave verschleiert die Fensterposition. Senk die Shields für diese Seite, dann schwappt das Becken auch beim Fensterziehen. S geht immer.'
+  },
+  en: {
+    title: '404 – This page sleeps with the fishes',
+    h1: 'This page sleeps with the fishes.',
+    subD: 'Grab a glass digit, lift it out of the water and throw it back in. Drag the browser window around fast and the whole tank sloshes along.',
+    subM: 'Grab a glass digit and throw it back into the water. Shake or tilt your phone and the whole tank sloshes along.',
+    subB: 'Grab a glass digit, lift it out of the water and throw it back in. Press S and the whole tank sloshes. With Brave Shields down, dragging the window does it too.',
+    homeDump: 'Back to /dump', home: 'Go to the start page',
+    p404: 'Error 404 · page not found', pMiss: p => 'Error 404 · ' + p + " doesn't exist",
+    lang: 'Language', panel: 'Tank', collapse: 'Collapse or expand the panel',
+    wave: 'Wave', shake: 'Shake', tilt: 'Tilt', toss: 'Toss a digit', bubbles: 'Bubbles', sound: 'Sound',
+    level: 'Water level', grav: 'Gravity', reset: 'Reset', full: 'Fullscreen',
+    motion: 'Allow motion', motionNo: 'Motion not allowed',
+    hint: 'Keys: W wave · S shake · T tilt · D digit · B bubbles · M sound · R reset · F fullscreen · ← → nudge',
+    brave: 'Brave hides the window position. Lower Shields for this page and dragging the window sloshes the tank too. S always works.'
+  }
+};
+function detectLang() {
+  const q = (Q.get('lang') || '').toLowerCase();
+  if (q === 'de' || q === 'en') return q;
+  const s = LS.get('lang', null);
+  if (s === 'de' || s === 'en') return s;
+  const first = ((navigator.languages && navigator.languages[0]) || navigator.language || 'en').toLowerCase();
+  return /^(de|gsw)/.test(first) ? 'de' : 'en';
+}
+
+/* settings + shared state */
+const S = {
+  lang: detectLang(),
+  mute: LS.get('mute', false),
+  tilt: false,
+  level: null,      // target water level (fraction of height); null = auto from text layout
+  levelCur: 0.5,    // animated level
+  grav: 1,
+  light: mqLight.matches
+};
+let W = innerWidth, H = innerHeight, Hd = 200, G0 = 6000;
+const env = { fx: 0, gy: 6000, g: 6000 };   // effective body force in the tank frame (px/s², y down)
+const scares = [];                          // recent splashes: fish and crab flee from these
+let simTime = 0;
+
+/* ============ §2 water: modal wave model + tank forces ============ */
+/* η(x,t) = Σ η_n cos(nπx/W). Each mode is a damped oscillator with the finite-depth dispersion
+   ω² = g·k·tanh(k·h), stepped exactly once per frame. Tank acceleration (window drag, shake, tilt,
+   phone) shifts every mode's rest point towards the tilted surface. Floating bodies enter as a moving
+   displacement D (η_n = s_n + D_n), so pushing a digit in raises a bump that runs off as waves. */
+const Wt = {
+  N: 0, M: 0, dx: 4, k: null, om: null, cosT: null, ramp: null, cth: null,
+  s: null, sv: null, Dn: null,
+  eta: null, surf: null, uS: null, uA: null, wS: null, Dj: null, tmp: null,
+  meanY: 0, h: 300, sandAvg: 30, disp: 0, energy: 0
+};
+const sandSeed = [rnd(6.283), rnd(6.283), rnd(6.283)];
+function sandY(x) {
+  const u = x / W;
+  return H - Math.max(26, H * 0.075) - H * (0.018 * Math.sin(u * 5.2 + sandSeed[0]) + 0.011 * Math.sin(u * 11.7 + sandSeed[1]) + 0.006 * Math.sin(u * 23.1 + sandSeed[2]));
+}
+function waterInit() {
+  const N = clamp(Math.round(W / 4), 64, 420), M = Math.min(Math.floor(N * 0.55), 190);
+  const old = Wt.s ? { s: Wt.s, sv: Wt.sv, M: Wt.M } : null;
+  Wt.N = N; Wt.M = M; Wt.dx = W / N;
+  Wt.k = new Float32Array(M + 1); Wt.om = new Float32Array(M + 1); Wt.cth = new Float32Array(M + 1);
+  Wt.cosT = new Float32Array((M + 1) * N); Wt.sinT = new Float32Array((M + 1) * N); Wt.ramp = new Float32Array(M + 1);
+  for (let n = 1; n <= M; n++) {
+    const k = n * Math.PI / W; Wt.k[n] = k;
+    let r = 0;
+    for (let j = 0; j < N; j++) {
+      const x = (j + 0.5) * Wt.dx, c = Math.cos(k * x);
+      Wt.cosT[n * N + j] = c; Wt.sinT[n * N + j] = Math.sin(k * x);
+      r += (x - W / 2) * c;
+    }
+    Wt.ramp[n] = 2 * r / N;
+  }
+  Wt.s = new Float32Array(M + 1); Wt.sv = new Float32Array(M + 1); Wt.Dn = new Float32Array(M + 1);
+  if (old) { const m = Math.min(M, old.M); for (let n = 1; n <= m; n++) { Wt.s[n] = old.s[n]; Wt.sv[n] = old.sv[n]; } }
+  for (const a of ['eta', 'surf', 'uS', 'uA', 'wS', 'Dj', 'tmp']) Wt[a] = new Float32Array(N);
+  let sa = 0; for (let j = 0; j < N; j++) sa += H - sandY((j + 0.5) * Wt.dx);
+  Wt.sandAvg = sa / N;
+  Wt.meanY = H - S.levelCur * H; Wt.surf.fill(Wt.meanY);
+}
+function waterCalm() { Wt.s.fill(0); Wt.sv.fill(0); }
+
+/* add a gaussian to the mode state: arr = Wt.sv (velocity kick, + = up) or Wt.s (elevation) */
+function waterProject(xc, amp, sig, arr) {
+  const { N, M, dx, cosT, tmp } = Wt;
+  const j0 = Math.max(0, Math.floor((xc - 3 * sig) / dx)), j1 = Math.min(N - 1, Math.ceil((xc + 3 * sig) / dx));
+  if (j1 < j0) return;
+  for (let j = j0; j <= j1; j++) { const d = ((j + 0.5) * dx - xc) / sig; tmp[j] = amp * Math.exp(-0.5 * d * d); }
+  for (let n = 1; n <= M; n++) {
+    let acc = 0; const o = n * N;
+    for (let j = j0; j <= j1; j++) acc += tmp[j] * cosT[o + j];
+    arr[n] += 2 * acc / N;
+  }
+}
+const waterKick = (x, dv, sig) => waterProject(x, dv, sig, Wt.sv);
+const waterBump = (x, a, sig) => waterProject(x, a, sig, Wt.s);
+
+function waterStep(dt) {
+  const { N, M, k, s, sv, Dn, cosT } = Wt;
+  const lvl = S.levelCur * H;
+  const h = Math.max(30, lvl - Wt.sandAvg); Wt.h = h;
+  /* displacement of the floating bodies, projected on the modes. A piece of glass at depth z reaches
+     mode n only with cosh(k(h-z))/cosh(kh) (linear potential flow): deep glass makes broad gentle
+     bumps, glass at the surface makes short waves. Recurrences: cos(n th), r^n, qa^n, qb^n. */
+  const area = bodyDisplacement();
+  Dn.fill(0);
+  const PI = Math.PI;
+  for (let i = 0; i < SMP.n; i++) {
+    const z = Math.min(SMP.z[i], h), v = SMP.v[i], c1 = Math.cos(PI * SMP.x[i] / W);
+    const r = Math.exp(-PI * z / W), qa = Math.exp(-2 * PI * (h - z) / W);
+    let cp = 1, c = c1, rn = r, qan = qa;
+    for (let n = 1; n <= M; n++) {
+      Dn[n] += v * rn * (1 + qan) * c;
+      if (rn < 1e-4) break;
+      const cn = 2 * c1 * c - cp; cp = c; c = cn; rn *= r; qan *= qa;
+    }
+  }
+  const qb = Math.exp(-2 * PI * h / W);
+  let qbn = 1;
+  for (let n = 1; n <= M; n++) { qbn *= qb; Dn[n] *= 2 / W / (1 + qbn) * Math.exp(-1.2 * (n / M) * (n / M)); }
+  Wt.disp = area;
+  /* exact damped-oscillator step per mode */
+  const g = env.gy, tiltR = env.fx / g;
+  const b0 = reduced ? 0.6 : 0.27, nu = 22;
+  let E = 0;
+  for (let n = 1; n <= M; n++) {
+    const kn = k[n], th = Math.tanh(kn * h);
+    const w2 = g * kn * th, om = Math.sqrt(w2);
+    Wt.om[n] = om; Wt.cth[n] = 1 / th;
+    let beta = b0 + nu * kn * kn; if (beta > 0.8 * om) beta = 0.8 * om;
+    const eq = Wt.ramp[n] * tiltR - Dn[n];
+    const x = s[n] - eq, v = sv[n];
+    const wd = Math.sqrt(w2 - beta * beta), e = Math.exp(-beta * dt), c = Math.cos(wd * dt), sn = Math.sin(wd * dt);
+    s[n] = e * (x * c + (v + beta * x) / wd * sn) + eq;
+    sv[n] = e * (v * c - (beta * v + w2 * x) / wd * sn);
+    E += sv[n] * sv[n];
+  }
+  Wt.energy = Math.sqrt(E);
+  /* back to columns: elevation, surface + depth-averaged horizontal velocity, vertical velocity */
+  const { eta, uS, uA, wS, sinT } = Wt;
+  eta.fill(0); uS.fill(0); uA.fill(0); wS.fill(0);
+  for (let n = 1; n <= M; n++) {
+    const a = s[n] + Dn[n], v = sv[n];
+    if (Math.abs(a) < 2e-3 && Math.abs(v) < 2e-3) continue;
+    const cu = -v * Wt.cth[n], ca = -v / (k[n] * h), o = n * N;
+    for (let j = 0; j < N; j++) {
+      const c = cosT[o + j], sn = sinT[o + j];
+      eta[j] += a * c; wS[j] += v * c; uS[j] += cu * sn; uA[j] += ca * sn;
+    }
+  }
+  Wt.meanY = H - lvl - area / W;
+  const top = 6, bot = H - 6;
+  for (let j = 0; j < N; j++) Wt.surf[j] = clamp(Wt.meanY - eta[j], top, bot);
+}
+function colAt(arr, x) {
+  const c = x / Wt.dx - 0.5, i = Math.floor(c), f = c - i, N = Wt.N;
+  const a = arr[i < 0 ? 0 : i >= N ? N - 1 : i], b = arr[i + 1 < 0 ? 0 : i + 1 >= N ? N - 1 : i + 1];
+  return a + (b - a) * f;
+}
+const surfAt = x => colAt(Wt.surf, x);
+const _wv = [0, 0];
+function waterVel(x, y) {   /* water velocity at (x, y), y down; [0,0] above the surface */
+  const d = y - surfAt(x);
+  if (d < 0) { _wv[0] = 0; _wv[1] = 0; return _wv; }
+  const e = Math.exp(-d / 70), ua = colAt(Wt.uA, x);
+  _wv[0] = ua + (colAt(Wt.uS, x) - ua) * e; _wv[1] = -colAt(Wt.wS, x) * e;
+  return _wv;
+}
+
+/* tank forces: gravity direction (tilt / phone) + pseudo-forces (window drag, shake, nudge, phone shake) */
+const WF = { on: false, x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0, lx: 0, ly: 0 };
+const SH = { t: -1 }, NU = { t: -1, dir: 0 };
+const TL = { ang: 0, target: 0 };
+const PM = { on: false, gx: 0, gy: 1, ax: 0, ay: 0 };
+function windowTrack(dt) {
+  const sx = window.screenX, sy = window.screenY;
+  if (!WF.on || Math.abs(sx - WF.lx) > 420 || Math.abs(sy - WF.ly) > 420) {
+    WF.on = true; WF.x = sx; WF.y = sy; WF.vx = WF.vy = WF.ax = WF.ay = 0;
+  }
+  WF.lx = sx; WF.ly = sy;
+  const om = 34, hh = dt / 3;
+  let ax = 0, ay = 0;
+  for (let i = 0; i < 3; i++) {
+    const a1 = om * om * (sx - WF.x) - 2 * om * WF.vx, a2 = om * om * (sy - WF.y) - 2 * om * WF.vy;
+    WF.vx += a1 * hh; WF.vy += a2 * hh; WF.x += WF.vx * hh; WF.y += WF.vy * hh;
+    ax += a1 / 3; ay += a2 / 3;
+  }
+  WF.ax = ax; WF.ay = ay;
+}
+function envUpdate(dt) {
+  const g = G0 * S.grav;
+  TL.ang += (TL.target - TL.ang) * (1 - Math.exp(-dt * 6));
+  let dx = 0, dy = 1;
+  if (PM.on && !S.tilt) { dx = PM.gx; dy = PM.gy; }
+  else { dx = Math.sin(TL.ang); dy = Math.cos(TL.ang); }
+  let fx = g * dx, gy = g * dy;
+  const gain = reduced ? 0.16 : 0.34;
+  fx -= gain * WF.ax; gy -= gain * WF.ay;
+  if (SH.t >= 0) {
+    SH.t += dt;
+    const t = SH.t, en = smooth(0, 0.35, t) * (1 - smooth(1.7, 3, t));
+    fx += (reduced ? 0.18 : 0.42) * g * en * Math.sin((Wt.om[1] || 3) * t);
+    if (t > 3) SH.t = -1;
+  }
+  if (NU.t >= 0) {
+    NU.t += dt;
+    fx += NU.dir * 0.55 * g * Math.sin(Math.PI * clamp(NU.t / 0.4, 0, 1));
+    if (NU.t > 0.4) NU.t = -1;
+  }
+  if (PM.on) { fx += PM.ax * g * (reduced ? 0.3 : 0.6); gy += PM.ay * g * 0.3; }
+  env.g = g;
+  env.fx = clamp(fx, -1.25 * g, 1.25 * g);
+  env.gy = clamp(gy, 0.25 * g, 2.5 * g);
+}
+
+/* ============ §3 glass digits: rigid bodies ============ */
+/* Shapes are signed distance functions in digit units (1 = digit height, y down); the same shapes are
+   drawn by the shader in §6. Buoyancy, gravity and drag are summed over area samples, so tipping,
+   bobbing and righting come out of the physics. Glass keel: heavier at the bottom, so they float upright. */
+const RHO = 0.6, C1 = 2.2, C2 = 0.0035, CAIR = 0.06, KR = 6;
+function sdBox(px, py, bx, by, r) {
+  const qx = Math.abs(px) - bx + r, qy = Math.abs(py) - by + r;
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+}
+function sdSeg(px, py, ax, ay, bx, by) {
+  const pax = px - ax, pay = py - ay, bax = bx - ax, bay = by - ay;
+  const h = clamp((pax * bax + pay * bay) / (bax * bax + bay * bay), 0, 1);
+  return Math.hypot(pax - bax * h, pay - bay * h);
+}
+function smin(a, b, k) { const h = clamp(0.5 + 0.5 * (b - a) / k, 0, 1); return lerp(b, a, h) - k * h * (1 - h); }
+function sdDigit(kind, x, y) {
+  if (kind === 0) { const s = sdSeg(x, y, 0, -0.18, 0, 0.18) - 0.32; return Math.abs(s + 0.085) - 0.085; }
+  const a = sdBox(x - 0.13, y, 0.085, 0.5, 0.03);
+  const b = sdBox(x + 0.015, y - 0.2, 0.315, 0.08, 0.03);
+  const c = sdSeg(x, y, -0.29, 0.17, 0.1, -0.46) - 0.08;
+  return smin(smin(a, b, 0.02), c, 0.02);
+}
+function sdGrad(kind, x, y) {
+  const e = 1e-3, gx = sdDigit(kind, x + e, y) - sdDigit(kind, x - e, y), gy = sdDigit(kind, x, y + e) - sdDigit(kind, x, y - e);
+  const l = Math.hypot(gx, gy) || 1; return [gx / l, gy / l];
+}
+function buildShape(kind) {
+  const st = 1 / 15, raw = [], dens = [];
+  for (let y = -0.58; y < 0.58; y += st) for (let x = -0.44; x < 0.42; x += st) {
+    const cx = x + st / 2, cy = y + st / 2;
+    if (sdDigit(kind, cx, cy) < 0) { raw.push(cx, cy); dens.push(Math.max(0.12, 1 + 2 * clamp(cy / 0.5, -1, 1))); }
+  }
+  /* trim the ballast sideways: centre of mass straight under the centre of buoyancy of the upright
+     float (the bottom RHO share of the glass is under water), so a lopsided 4 still floats upright */
+  const ord = dens.map((_, i) => i).sort((i, j) => raw[2 * j + 1] - raw[2 * i + 1]), nSub = Math.round(RHO * dens.length);
+  let xb = 0; for (let i = 0; i < nSub; i++) xb += raw[2 * ord[i]]; xb /= nSub;
+  for (let it = 0; it < 12; it++) {
+    let S0 = 0, S1 = 0, T2 = 0;
+    for (let i = 0; i < dens.length; i++) { S0 += dens[i]; S1 += dens[i] * raw[2 * i]; }
+    const xm = S1 / S0;
+    for (let i = 0; i < dens.length; i++) T2 += dens[i] * (raw[2 * i] - xm) * raw[2 * i];
+    const gam = S0 * (xb - xm) / T2;
+    for (let i = 0; i < dens.length; i++) dens[i] = Math.max(0.12, dens[i] * (1 + gam * (raw[2 * i] - xm)));
+  }
+  let m = 0, mx = 0, my = 0;
+  for (let i = 0; i < dens.length; i++) { m += dens[i]; mx += dens[i] * raw[2 * i]; my += dens[i] * raw[2 * i + 1]; }
+  const cx = mx / m, cy = my / m, mean = m / dens.length;
+  for (let i = 0; i < dens.length; i++) dens[i] /= mean;
+  const pts = raw.map((v, i) => v - (i % 2 ? cy : cx));
+  /* outline points: grid points near the boundary, projected onto it, thinned out */
+  const es = 1 / 28, cand = [], edge = [];
+  for (let y = -0.6; y < 0.6; y += es) for (let x = -0.46; x < 0.44; x += es) {
+    const d = sdDigit(kind, x, y);
+    if (Math.abs(d) < es * 0.6) { const g = sdGrad(kind, x, y); cand.push(x - g[0] * d, y - g[1] * d); }
+  }
+  for (let i = 0; i < cand.length; i += 2) {
+    let ok = true;
+    for (let j = 0; j < edge.length && ok; j += 2) if (Math.hypot(edge[j] - cand[i], edge[j + 1] - cand[i + 1]) < es * 0.75) ok = false;
+    if (ok) edge.push(cand[i], cand[i + 1]);
+  }
+  let R = 0;
+  for (let i = 0; i < edge.length; i += 2) { edge[i] -= cx; edge[i + 1] -= cy; R = Math.max(R, Math.hypot(edge[i], edge[i + 1])); }
+  return { kind, st, cx, cy, pts, dens, edge, R, n: dens.length };
+}
+const SHAPES = [buildShape(0), buildShape(1)];
+const digits = [];
+function scaleDigit(d) {
+  const sh = d.sh, a1 = (sh.st * Hd) ** 2;
+  let m = 0, I = 0;
+  for (let i = 0; i < sh.n; i++) { const mi = RHO * sh.dens[i] * a1; m += mi; I += mi * (sh.pts[2 * i] ** 2 + sh.pts[2 * i + 1] ** 2) * Hd * Hd; }
+  d.m = m; d.I = I; d.a1 = a1; d.R = sh.R * Hd;
+}
+function makeDigit(kind, x, y) {
+  const d = { kind, sh: SHAPES[kind], x, y, a: 0, vx: 0, vy: 0, w: 0, sub: 0, subPrev: 0, wet: 0, grab: null, splashT: 0, hitT: 0, dripT: 0 };
+  scaleDigit(d); return d;
+}
+function resetDigits(intro) {
+  digits.length = 0;
+  const kinds = [1, 0, 1], sp = Hd * 0.84;
+  kinds.forEach((k, i) => {
+    const x = W / 2 + (i - 1) * sp;
+    const d = makeDigit(k, x, intro ? -Hd * (0.9 + i * 0.75) : Wt.meanY + Hd * 0.06);
+    if (intro) { d.a = rnd(-0.35, 0.35); d.w = rnd(-1.5, 1.5); d.vx = (W / 2 - x) * 0.15 + rnd(-40, 40); d.vy = 200; }
+    digits.push(d);
+  });
+}
+function pickDigit(x, y) {
+  const tol = coarse ? 16 : 7;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    const d = digits[i], dx = x - d.x, dy = y - d.y;
+    if (dx * dx + dy * dy > (d.R + tol) ** 2) continue;
+    const c = Math.cos(d.a), s = Math.sin(d.a), lx = c * dx + s * dy, ly = -s * dx + c * dy;
+    if (sdDigit(d.kind, lx / Hd + d.sh.cx, ly / Hd + d.sh.cy) * Hd < tol) return { d, lx, ly };
+  }
+  return null;
+}
+function tossDigit() {
+  const free = digits.filter(d => !d.grab);
+  if (!free.length) return;
+  const d = free[Math.floor(rnd(free.length))];
+  const up = H * rnd(0.3, 0.48), g = env.gy;
+  d.vy = -Math.sqrt(2 * g * up) - 80; d.vx = (W / 2 - d.x) * 0.5 + rnd(-260, 260); d.w = rnd(5, 9) * (Math.random() < 0.5 ? -1 : 1);
+}
+/* displacement relative to the flat mean level (not the wavy surface: no feedback loop) */
+const SMP = { x: new Float32Array(2048), z: new Float32Array(2048), v: new Float32Array(2048), n: 0 };
+function bodyDisplacement() {
+  const ref = Wt.meanY;
+  let area = 0, n = 0;
+  const put = (x, z, v) => { area += v; if (n < 2048) { SMP.x[n] = x; SMP.z[n] = z; SMP.v[n] = v; n++; } };
+  for (const d of digits) {
+    const sh = d.sh, cell = sh.st * Hd, c = Math.cos(d.a), s = Math.sin(d.a);
+    for (let i = 0; i < sh.n; i++) {
+      const lx = sh.pts[2 * i] * Hd, ly = sh.pts[2 * i + 1] * Hd;
+      const py = d.y + s * lx + c * ly, f = clamp((py - ref) / cell + 0.5, 0, 1);
+      if (f <= 0) continue;
+      put(d.x + c * lx - s * ly, Math.max(0, py - ref), d.a1 * f);
+    }
+  }
+  if (P.down && !P.body && P.inside) {              /* a finger dipped in the water */
+    const r = coarse ? 16 : 12, sub = clamp((P.y - ref + r) / (2 * r), 0, 1);
+    if (sub > 0) for (let k = -3; k <= 3; k++) put(P.x + k * r / 3, Math.max(0, P.y - ref), Math.PI * r * r * sub / 7);
+  }
+  SMP.n = n;
+  return area;
+}
+function applyImp(b, rx, ry, jx, jy) { b.vx += jx / b.m; b.vy += jy / b.m; b.w += (rx * jy - ry * jx) / b.I; }
+/* one contact: n points from B (or the wall) towards A; returns the normal impulse per mass */
+function contact(A, B, rax, ray, rbx, rby, nx, ny, e, mu) {
+  let vx = A.vx - A.w * ray, vy = A.vy + A.w * rax;
+  if (B) { vx -= B.vx - B.w * rby; vy -= B.vy + B.w * rbx; }
+  const vn = vx * nx + vy * ny;
+  if (vn >= 0) return 0;
+  const imB = B ? 1 / B.m : 0, rnA = rax * ny - ray * nx, rnB = B ? rbx * ny - rby * nx : 0;
+  const k = 1 / A.m + rnA * rnA / A.I + (B ? imB + rnB * rnB / B.I : 0);
+  const j = -(1 + (vn < -70 ? e : 0)) * vn / k;
+  applyImp(A, rax, ray, nx * j, ny * j); if (B) applyImp(B, rbx, rby, -nx * j, -ny * j);
+  let tx = vx - vn * nx, ty = vy - vn * ny; const tl = Math.hypot(tx, ty);
+  if (tl > 1e-4) {
+    tx /= tl; ty /= tl;
+    const rtA = rax * ty - ray * tx, rtB = B ? rbx * ty - rby * tx : 0;
+    const kt = 1 / A.m + rtA * rtA / A.I + (B ? imB + rtB * rtB / B.I : 0), jt = Math.min(tl / kt, mu * j);
+    applyImp(A, rax, ray, -tx * jt, -ty * jt); if (B) applyImp(B, rbx, rby, tx * jt, ty * jt);
+  }
+  return -vn;
+}
+function wallsFloor(d) {
+  const c = Math.cos(d.a), s = Math.sin(d.a), e = d.sh.edge;
+  let best = 0, bnx = 0, bny = 0, hit = 0, sand = false;
+  for (let i = 0; i < e.length; i += 2) {
+    const lx = e[i] * Hd, ly = e[i + 1] * Hd, rx = c * lx - s * ly, ry = s * lx + c * ly, px = d.x + rx, py = d.y + ry;
+    let nx = 0, ny = 0, pen = 0, fl = false;
+    if (px < 0) { nx = 1; pen = -px; } else if (px > W) { nx = -1; pen = px - W; }
+    else { const fy = sandY(px); if (py > fy) { const sl = (sandY(px + 2) - sandY(px - 2)) / 4, l = Math.hypot(sl, 1); nx = sl / l; ny = -1 / l; pen = (py - fy) / l; fl = true; } }
+    if (pen <= 0) continue;
+    hit = Math.max(hit, contact(d, null, rx, ry, 0, 0, nx, ny, fl ? 0.08 : 0.3, fl ? 0.55 : 0.25));
+    if (pen > best) { best = pen; bnx = nx; bny = ny; sand = fl; }
+  }
+  if (best > 0.25) { d.x += bnx * (best - 0.25) * 0.7; d.y += bny * (best - 0.25) * 0.7; }
+  if (hit > 260 && d.hitT <= 0) { d.hitT = 0.12; sfx(sand ? 'thud' : 'knock', hit / 1600, d.x); if (sand) scares.push({ x: d.x, y: d.y + d.R * 0.6, s: 1, t: 0 }); }
+}
+function pairPoints(A, B) {
+  const ca = Math.cos(A.a), sa = Math.sin(A.a), cb = Math.cos(B.a), sb = Math.sin(B.a), e = A.sh.edge;
+  let best = 0, bnx = 0, bny = 0, hit = 0;
+  for (let i = 0; i < e.length; i += 2) {
+    const lx = e[i] * Hd, ly = e[i + 1] * Hd, rax = ca * lx - sa * ly, ray = sa * lx + ca * ly;
+    const px = A.x + rax, py = A.y + ray, qx = px - B.x, qy = py - B.y;
+    if (qx * qx + qy * qy > B.R * B.R) continue;
+    const ux = (cb * qx + sb * qy) / Hd + B.sh.cx, uy = (-sb * qx + cb * qy) / Hd + B.sh.cy;
+    const dd = sdDigit(B.kind, ux, uy) * Hd;
+    if (dd >= 0) continue;
+    const g = sdGrad(B.kind, ux, uy), nx = cb * g[0] - sb * g[1], ny = sb * g[0] + cb * g[1];
+    hit = Math.max(hit, contact(A, B, rax, ray, qx, qy, nx, ny, 0.35, 0.2));
+    if (-dd > best) { best = -dd; bnx = nx; bny = ny; }
+  }
+  if (best > 0.25) {
+    const ia = 1 / A.m, ib = 1 / B.m, k = (best - 0.25) * 0.6 / (ia + ib);
+    A.x += bnx * k * ia; A.y += bny * k * ia; B.x -= bnx * k * ib; B.y -= bny * k * ib;
+  }
+  return hit;
+}
+function bodyForces(d, h) {
+  const sh = d.sh, a1 = d.a1, cell = sh.st * Hd, c = Math.cos(d.a), s = Math.sin(d.a), gx = env.fx, gy = env.gy;
+  let Fx = 0, Fy = 0, T = 0, subA = 0;
+  for (let i = 0; i < sh.n; i++) {
+    const lx = sh.pts[2 * i] * Hd, ly = sh.pts[2 * i + 1] * Hd, rx = c * lx - s * ly, ry = s * lx + c * ly;
+    const px = d.x + rx, py = d.y + ry, mi = RHO * sh.dens[i] * a1;
+    const vpx = d.vx - d.w * ry, vpy = d.vy + d.w * rx;
+    let fx = mi * gx, fy = mi * gy;
+    const f = clamp((py - surfAt(px)) / cell + 0.5, 0, 1);
+    if (f > 0) {
+      fx -= a1 * f * gx; fy -= a1 * f * gy;
+      const wv = waterVel(px, py), rvx = vpx - wv[0], rvy = vpy - wv[1], k = a1 * f * (C1 + C2 * Math.hypot(rvx, rvy));
+      fx -= k * rvx; fy -= k * rvy; subA += a1 * f;
+    }
+    const ka = a1 * (1 - f) * CAIR; fx -= ka * vpx; fy -= ka * vpy;
+    Fx += fx; Fy += fy; T += rx * fy - ry * fx;
+  }
+  d.sub = subA / (sh.n * a1);
+  T -= KR * d.I * Math.sin(d.a) * smooth(0.05, 0.4, d.sub);
+  if (d.grab) {
+    const gl = d.grab, rx = c * gl.lx - s * gl.ly, ry = s * gl.lx + c * gl.ly;
+    const vpx = d.vx - d.w * ry, vpy = d.vy + d.w * rx, om = 22, z = 0.9;
+    const fx = d.m * (om * om * (P.x - d.x - rx) + 2 * z * om * (P.vx - vpx)), fy = d.m * (om * om * (P.y - d.y - ry) + 2 * z * om * (P.vy - vpy));
+    Fx += fx; Fy += fy; T += rx * fy - ry * fx - d.I * 4 * d.w;
+  }
+  d.vx += Fx / d.m * h; d.vy += Fy / d.m * h; d.w += T / d.I * h;
+  d.x += d.vx * h; d.y += d.vy * h; d.a += d.w * h;
+}
+function bodiesStep(dt) {
+  const n = Math.max(1, Math.ceil(dt * 240 - 0.01)), h = dt / n;
+  for (const d of digits) d.subPrev = d.sub;
+  for (let it = 0; it < n; it++) {
+    for (const d of digits) bodyForces(d, h);
+    for (let i = 0; i < digits.length; i++) for (let j = i + 1; j < digits.length; j++) {
+      const A = digits[i], B = digits[j], dx = B.x - A.x, dy = B.y - A.y;
+      if (dx * dx + dy * dy > (A.R + B.R) ** 2) continue;
+      const hit = Math.max(pairPoints(A, B), pairPoints(B, A));
+      if (hit > 180 && A.hitT <= 0) { A.hitT = B.hitT = 0.1; sfx('clink', hit / 1400, (A.x + B.x) / 2); }
+    }
+    for (const d of digits) wallsFloor(d);
+  }
+  const vmax = 4200 * clamp(H / 900, 0.6, 1.3);
+  for (const d of digits) {
+    d.hitT -= dt; d.splashT -= dt;
+    const sp = Math.hypot(d.vx, d.vy); if (sp > vmax) { d.vx *= vmax / sp; d.vy *= vmax / sp; }
+    d.w = clamp(d.w, -24, 24);
+    if (d.y < -2.5 * H) { d.y = -2.5 * H; d.vy = Math.max(d.vy, 0); }
+    if (d.y > H + d.R) { d.y = sandY(d.x) - d.R; d.vy = 0; }        /* never lose a digit */
+    d.x = clamp(d.x, -d.R * 0.5, W + d.R * 0.5);
+    const into = d.sub - d.subPrev;
+    if (into > 0.012 && d.splashT <= 0) {
+      const v = Math.hypot(d.vx, d.vy);
+      if (v > 240) { d.splashT = 0.35; splash(d.x, surfAt(d.x), d.vx, d.vy, clamp(v / 2600, 0.1, 1.2) * clamp(into * 8, 0.3, 1.4), d.R); }
+    }
+    if (d.sub > 0.15) d.wet = 1; else d.wet = Math.max(0, d.wet - dt / 5);
+    if (d.wet > 0.05 && d.sub < 0.02 && !reduced) { d.dripT -= dt * (0.6 + 3 * d.wet); if (d.dripT <= 0) { d.dripT = rnd(0.15, 0.5); drip(d); } }
+  }
+}
+
+/* ============ §4 aquarium life + particles ============ */
+const drops = [], bubbles = [], weeds = [], fish = [], rocks = [];
+const crab = { x: 0, tx: 0, t: 0, dir: 1, ph: 0, run: 0 };
+const kill = (arr, i) => { arr[i] = arr[arr.length - 1]; arr.pop(); };
+const capPush = (arr, max, o) => { if (arr.length >= max) kill(arr, Math.floor(rnd(arr.length))); arr.push(o); };
+let bubblerX = 0, bubbleT = 0, sprayT = 0;
+function makeDecor() {
+  const sc = clamp(H / 900, 0.7, 1.25);
+  rocks.length = 0;
+  const nr = clamp(Math.round(W / 240), 3, 8);
+  for (let i = 0; i < nr; i++) rocks.push({ x: (i + rnd(0.2, 0.8)) * W / nr, w: rnd(34, 90) * sc, h: rnd(20, 48) * sc, l: rnd(30, 46), seed: rnd(100) });
+  const big = rocks.reduce((a, r) => (r.w > a.w && r.x > W * 0.55 ? r : a), rocks[rocks.length - 1]);
+  bubblerX = big.x + big.w * 0.15;
+  weeds.length = 0;
+  const nw = clamp(Math.round(W / 105), 5, 17);
+  for (let i = 0; i < nw; i++) weeds.push({ x: (i + rnd(0.1, 0.9)) * W / nw, h: H * rnd(0.14, 0.33), w: rnd(8, 15) * sc, ph: rnd(6.28), hue: rnd(92, 150), l: rnd(26, 40), d: 0, v: 0 });
+  fish.length = 0;
+  const pal = [[28, 95, 56], [195, 85, 58], [48, 100, 55], [345, 80, 62], [168, 70, 48], [12, 90, 58], [265, 60, 66]];
+  const nf = clamp(Math.round(W / 250), 3, 7);
+  for (let i = 0; i < nf; i++) fish.push({ x: rnd(W), y: lerp(Wt.meanY, sandY(W / 2), rnd(0.25, 0.8)), vx: rnd(-50, 50), vy: 0, s: rnd(11, 19) * sc, c: pal[i % pal.length], tp: rnd(6.28), wx: rnd(W), wy: 0, t: 0, dir: 1, flee: 0 });
+  crab.x = crab.tx = W * rnd(0.15, 0.4); crab.t = 1;
+}
+function splash(x, y, vx, vy, k, R) {
+  const n = Math.round(clamp(14 + 70 * k, 10, 110) * (reduced ? 0.4 : 1)), hs = clamp(H / 900, 0.6, 1.3);
+  for (let i = 0; i < n; i++) {
+    const side = Math.random() < 0.5 ? -1 : 1;
+    capPush(drops, 700, { x: x + side * R * rnd(0.1, 0.8), y: y - 2, vx: side * rnd(50, 380) * (0.4 + k) + vx * 0.15, vy: -rnd(0.3, 1) * (320 + 1100 * k) * hs, r: rnd(1.2, 3.4), life: 3 });
+  }
+  for (let i = 0; i < 4 + 12 * k; i++) capPush(bubbles, 320, { x: x + rnd(-R, R) * 0.6, y: y + rnd(12, R), r: rnd(2, 6.5), ph: rnd(6.28), life: 7 });
+  sfx('splash', k, x);
+  scares.push({ x, y: y + 40, s: clamp(k, 0.35, 1.2), t: 0 });
+}
+function drip(d) {
+  const c = Math.cos(d.a), s = Math.sin(d.a), e = d.sh.edge;
+  let bx = d.x, by = -1e9;
+  for (let i = 0; i < e.length; i += 2) {
+    const lx = e[i] * Hd, ly = e[i + 1] * Hd, py = d.y + s * lx + c * ly;
+    if (py > by + rnd(-6, 6)) { by = py; bx = d.x + c * lx - s * ly; }
+  }
+  capPush(drops, 700, { x: bx, y: by + 1, vx: d.vx * 0.5, vy: d.vy * 0.5 + 20, r: rnd(1.6, 2.8), life: 4 });
+}
+function bubbleBurst() {
+  for (let i = 0; i < 70; i++) capPush(bubbles, 320, { x: rnd(W * 0.04, W * 0.96), y: sandY(W / 2) - rnd(0, 40), r: rnd(2, 8), ph: rnd(6.28), life: 9 });
+  for (let i = 0; i < 25; i++) capPush(bubbles, 320, { x: bubblerX + rnd(-6, 6), y: sandY(bubblerX) - i * 9, r: rnd(3, 9), ph: rnd(6.28), life: 9 });
+  sfx('bubbles', 1, W / 2);
+}
+function sloshSpray(dt) {
+  sprayT -= dt;
+  if (reduced || sprayT > 0) return;
+  const N = Wt.N, thr = 0.075 * Math.sqrt(env.gy * H);
+  for (let side = 0; side < 2; side++) {
+    const j = side ? N - 1 : 0, w = Wt.wS[j];
+    if (w > thr) {
+      const n = Math.min(14, Math.round((w - thr) / 35) + 2), x = side ? W - 3 : 3;
+      for (let i = 0; i < n; i++) capPush(drops, 700, { x, y: Wt.surf[j], vx: (side ? -1 : 1) * rnd(20, 200), vy: -w * rnd(0.7, 1.7), r: rnd(1.2, 3.2), life: 3 });
+      sprayT = 0.07;
+      if (w > thr * 1.35) sfx('slosh', clamp((w - thr) / (thr * 2), 0.15, 1), x);
+    }
+  }
+  for (let j = 3; j < N - 3; j += 3) {
+    const sl = (Wt.surf[j + 1] - Wt.surf[j - 1]) / (2 * Wt.dx), w = Wt.wS[j];
+    if (Math.abs(sl) > 0.85 && w > thr * 0.6 && Math.random() < 0.3) {
+      const x = (j + 0.5) * Wt.dx;
+      capPush(drops, 700, { x, y: Wt.surf[j], vx: -Math.sign(sl) * rnd(60, 220), vy: -w * rnd(0.5, 1.2), r: rnd(1, 2.6), life: 3 });
+    }
+  }
+}
+function lifeStep(dt, t) {
+  for (let i = scares.length - 1; i >= 0; i--) { scares[i].t += dt; if (scares[i].t > 0.7) kill(scares, i); }
+  /* spray, drips */
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const p = drops[i];
+    p.vx += env.fx * dt; p.vy += env.gy * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    if (p.x < 0) { p.x = 0; p.vx = Math.abs(p.vx) * 0.3; } else if (p.x > W) { p.x = W; p.vx = -Math.abs(p.vx) * 0.3; }
+    if (p.vy > 0 && p.y > surfAt(p.x)) {
+      waterKick(p.x, -p.vy * p.r * p.r * 0.0016, 5 + p.r * 2);
+      if (p.r > 2.3 && Math.random() < 0.3) sfx('plip', p.r / 3.4, p.x);
+      kill(drops, i); continue;
+    }
+    if (p.life <= 0 || p.y > H + 20) kill(drops, i);
+  }
+  /* bubbles: a bubbler stone, plus whatever splashes and the button release */
+  bubbleT -= dt;
+  if (bubbleT <= 0) { bubbleT = rnd(0.12, 0.6); capPush(bubbles, 320, { x: bubblerX + rnd(-4, 4), y: sandY(bubblerX) - 6, r: rnd(2, 5.5), ph: rnd(6.28), life: 12 }); }
+  const rise = Math.sqrt(env.gy / G0);
+  for (let i = bubbles.length - 1; i >= 0; i--) {
+    const b = bubbles[i], wv = waterVel(b.x, b.y);
+    b.ph += dt * (5 + b.r * 0.4);
+    b.x += (wv[0] + Math.sin(b.ph) * (8 + b.r * 2) - env.fx / env.gy * 60) * dt;
+    b.y += (wv[1] - (42 + b.r * 15) * rise) * dt;
+    b.life -= dt;
+    if (b.y - b.r < surfAt(b.x)) {
+      if (b.r > 3 && Math.random() < 0.55) sfx('pop', b.r / 8, b.x);
+      waterKick(b.x, 4 + b.r * 1.5, 4 + b.r);
+      kill(bubbles, i); continue;
+    }
+    if (b.life <= 0 || b.x < -10 || b.x > W + 10) kill(bubbles, i);
+  }
+  /* seaweed: buoyant strands, lean with the current and with the tank's effective "up" */
+  const lean = -env.fx / env.gy;
+  for (const s of weeds) {
+    const by = sandY(s.x), my = by - s.h * 0.55;
+    const u = my > surfAt(s.x) ? waterVel(s.x, my)[0] : 0;
+    const target = clamp(u * 0.32 + lean * s.h * 0.7, -s.h * 0.7, s.h * 0.7);
+    s.v += (10 * (target - s.d) - 3 * s.v) * dt; s.d += s.v * dt;
+  }
+  /* fish */
+  const sc = clamp(H / 900, 0.7, 1.25);
+  for (const f of fish) {
+    const ys = surfAt(f.x), top = ys + f.s * 2.4, bot = sandY(f.x) - f.s * 1.8;
+    f.t -= dt;
+    if (f.t <= 0 || Math.hypot(f.wx - f.x, f.wy - f.y) < 30) { f.wx = rnd(W * 0.05, W * 0.95); f.wy = lerp(Math.max(top, Wt.meanY + 30), bot, rnd(0.1, 0.95)); f.t = rnd(3, 9); }
+    let ax = (f.wx - f.x) * 0.35, ay = (f.wy - f.y) * 0.35;
+    for (const d of digits) {
+      const dx = f.x - d.x, dy = f.y - d.y, r = d.R + f.s * 2.2, q = dx * dx + dy * dy;
+      if (q < r * r) { const l = Math.sqrt(q) || 1, k = (r - l) / r * (d.grab ? 2600 : 1100); ax += dx / l * k; ay += dy / l * k; if (d.grab) f.flee = 1; }
+    }
+    for (const c of scares) {
+      const dx = f.x - c.x, dy = f.y - c.y, r = 300 * c.s, q = dx * dx + dy * dy;
+      if (q < r * r) { const l = Math.sqrt(q) || 1; ax += dx / l * 2600 * c.s; ay += dy / l * 1400 * c.s; f.flee = 1; }
+    }
+    if (f.y < top) ay += (top - f.y) * 40;
+    if (f.y > bot) ay -= (f.y - bot) * 40;
+    if (f.x < 40) ax += (40 - f.x) * 30; else if (f.x > W - 40) ax -= (f.x - W + 40) * 30;
+    if (f.y < ys) { ax = 0; ay = env.gy; }                       /* stranded above a sloshing surface */
+    const wv = waterVel(f.x, f.y);
+    f.vx += (ax + (wv[0] - f.vx) * 0.6) * dt; f.vy += (ay + (wv[1] - f.vy) * 0.6) * dt;
+    const vmax = (f.flee > 0.05 ? 430 : 105) * sc * (reduced ? 0.6 : 1), sp = Math.hypot(f.vx, f.vy);
+    if (sp > vmax) { f.vx *= vmax / sp; f.vy *= vmax / sp; }
+    f.flee = Math.max(0, f.flee - dt * 0.8);
+    f.x += f.vx * dt; f.y += f.vy * dt;
+    if (Math.abs(f.vx) > 8) f.dir += (Math.sign(f.vx) - f.dir) * Math.min(1, dt * 5);
+    f.tp += dt * (5 + sp * 0.05);
+  }
+  /* crab: wanders on the sand, scuttles off when something lands near it */
+  crab.t -= dt;
+  for (const c of scares) if (Math.abs(c.x - crab.x) < 260 && c.y > Wt.meanY && crab.run <= 0) { crab.tx = clamp(crab.x + Math.sign(crab.x - c.x || 1) * 320, 30, W - 30); crab.run = 1.6; }
+  crab.run -= dt;
+  if (crab.t <= 0 && Math.abs(crab.tx - crab.x) < 4) { crab.tx = clamp(crab.x + rnd(-260, 260), 40, W - 40); crab.t = rnd(2, 6); }
+  const cv = (crab.run > 0 ? 190 : 42) * sc * (reduced ? 0.6 : 1), dxc = crab.tx - crab.x;
+  if (Math.abs(dxc) > 2) { const st = Math.sign(dxc) * Math.min(Math.abs(dxc), cv * dt); crab.x += st; crab.ph += Math.abs(st) * 0.22; crab.dir = Math.sign(dxc); }
+}
+
+/* drawing (Canvas 2D, decor layer under the glass) */
+const spr = {};
+function makeSprites() {
+  const mk = (r, fn) => { const c = document.createElement('canvas'); c.width = c.height = r * 2; fn(c.getContext('2d'), r); return c; };
+  spr.drop = mk(16, (x, r) => {
+    const g = x.createRadialGradient(r * 0.75, r * 0.7, 1, r, r, r);
+    g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.35, 'rgba(190,240,255,.75)'); g.addColorStop(1, 'rgba(120,200,235,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(r, r, r, 0, 6.29); x.fill();
+  });
+  spr.bub = mk(16, (x, r) => {
+    x.strokeStyle = 'rgba(220,250,255,.75)'; x.lineWidth = 1.6; x.beginPath(); x.arc(r, r, r - 1.5, 0, 6.29); x.stroke();
+    x.fillStyle = 'rgba(200,245,255,.12)'; x.fill();
+    x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(r * 0.68, r * 0.62, r * 0.22, 0, 6.29); x.fill();
+  });
+}
+function drawLife(c, t) {
+  for (const s of weeds) {
+    const bx = s.x, by = sandY(bx) + 4, n = 9, L = [], R = [];
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, x = bx + s.d * Math.pow(u, 1.6) + Math.sin(t * 1.3 + s.ph + u * 3.2) * 6 * u, y = by - s.h * u;
+      const w = s.w * (1 - u * 0.75) * (0.75 + 0.25 * Math.sin(u * 9 + s.ph));
+      L.push(x - w / 2, y); R.push(x + w / 2, y);
+    }
+    const g = c.createLinearGradient(0, by, 0, by - s.h);
+    g.addColorStop(0, `hsl(${s.hue},55%,${s.l * 0.55}%)`); g.addColorStop(1, `hsl(${s.hue + 10},60%,${s.l}%)`);
+    c.fillStyle = g; c.beginPath(); c.moveTo(L[0], L[1]);
+    for (let i = 2; i < L.length; i += 2) c.lineTo(L[i], L[i + 1]);
+    for (let i = R.length - 2; i >= 0; i -= 2) c.lineTo(R[i], R[i + 1]);
+    c.closePath(); c.fill();
+  }
+  /* crab */
+  {
+    const sc = clamp(H / 900, 0.7, 1.25) * 1.1, x = crab.x, y = sandY(x) - 9 * sc, k = crab.ph;
+    c.save(); c.translate(x, y); c.scale(sc, sc);
+    c.strokeStyle = '#b33a26'; c.lineWidth = 2.2; c.lineCap = 'round';
+    for (let i = 0; i < 3; i++) for (const sd of [-1, 1]) {
+      const a = Math.sin(k + i * 2.1 + (sd > 0 ? 0 : 1.6)) * 3;
+      c.beginPath(); c.moveTo(sd * 8, 2 + i * 1.5); c.lineTo(sd * (15 + i * 2), -2 + i * 3 + a); c.lineTo(sd * (19 + i * 2), 9 + a * 0.5); c.stroke();
+    }
+    c.fillStyle = '#e0533a'; c.beginPath(); c.ellipse(0, 0, 14, 9, 0, 0, 6.29); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.ellipse(-3, -3, 7, 3.5, -0.2, 0, 6.29); c.fill();
+    c.fillStyle = '#e0533a';
+    for (const sd of [-1, 1]) { const cl = Math.sin(t * 3 + sd) * 0.15; c.beginPath(); c.ellipse(sd * 17, -9, 6, 4.5, sd * (0.6 + cl), 0, 6.29); c.fill(); c.strokeStyle = '#b33a26'; c.beginPath(); c.moveTo(sd * 10, -3); c.lineTo(sd * 15, -7); c.stroke(); }
+    c.strokeStyle = '#7a2a1c'; c.lineWidth = 1.5;
+    for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(sd * 4, -7); c.lineTo(sd * 5, -13); c.stroke(); c.fillStyle = '#111'; c.beginPath(); c.arc(sd * 5, -14, 2.1, 0, 6.29); c.fill(); }
+    c.restore();
+  }
+  /* fish */
+  for (const f of fish) {
+    const s = f.s, wag = Math.sin(f.tp) * 0.26 * s, [h, sa, l] = f.c;
+    c.save(); c.translate(f.x, f.y); c.scale(f.dir, 1); c.rotate(clamp(Math.atan2(f.vy, Math.abs(f.vx) + 20), -0.5, 0.5) * 0.7);
+    c.fillStyle = `hsl(${h},${sa}%,${l * 0.8}%)`;
+    c.beginPath(); c.moveTo(-0.85 * s, wag * 0.25); c.lineTo(-1.65 * s, -0.6 * s + wag); c.quadraticCurveTo(-1.35 * s, wag * 0.7, -1.65 * s, 0.6 * s + wag); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(-0.1 * s, -0.5 * s); c.quadraticCurveTo(-0.35 * s, -0.95 * s, -0.7 * s, -0.42 * s); c.fill();
+    const g = c.createLinearGradient(0, -0.6 * s, 0, 0.6 * s);
+    g.addColorStop(0, `hsl(${h},${sa}%,${l + 10}%)`); g.addColorStop(1, `hsl(${h},${sa}%,${l * 0.7}%)`);
+    c.fillStyle = g;
+    c.beginPath(); c.moveTo(1.15 * s, 0);
+    c.bezierCurveTo(0.9 * s, -0.72 * s, -0.55 * s, -0.62 * s, -0.95 * s, wag * 0.25);
+    c.bezierCurveTo(-0.55 * s, 0.62 * s, 0.9 * s, 0.72 * s, 1.15 * s, 0); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.moveTo(0.25 * s, -0.5 * s); c.quadraticCurveTo(0.12 * s, 0, 0.25 * s, 0.5 * s); c.lineTo(0.12 * s, 0.5 * s); c.quadraticCurveTo(0, 0, 0.12 * s, -0.5 * s); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(0.66 * s, -0.14 * s, 0.17 * s, 0, 6.29); c.fill();
+    c.fillStyle = '#0b1b26'; c.beginPath(); c.arc(0.7 * s, -0.14 * s, 0.09 * s, 0, 6.29); c.fill();
+    c.restore();
+  }
+  for (const b of bubbles) { const r = b.r * (1 + 0.08 * Math.sin(b.ph * 1.7)); c.drawImage(spr.bub, b.x - r, b.y - r, 2 * r, 2 * r); }
+  for (const p of drops) { const r = p.r * 1.25; c.drawImage(spr.drop, p.x - r, p.y - r * 1.15, 2 * r, 2.3 * r); }
+}
+
+/* ============ §5 sound: synthesised with Web Audio, no files ============ */
+const AU = { ctx: null, master: null, noise: null, sloshG: null, ambG: null, last: {} };
+function audioStart() {
+  if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
+  if (S.mute || webdriver) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  const ctx = new AC(); AU.ctx = ctx;
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
+  AU.master = ctx.createGain(); AU.master.gain.value = 0.85;
+  AU.master.connect(comp); comp.connect(ctx.destination);
+  const len = ctx.sampleRate * 2, nb = ctx.createBuffer(1, len, ctx.sampleRate), bb = ctx.createBuffer(1, len, ctx.sampleRate);
+  const nd = nb.getChannelData(0), bd = bb.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { nd[i] = Math.random() * 2 - 1; last = (last + 0.02 * nd[i]) / 1.02; bd[i] = last * 3.5; }
+  AU.noise = nb;
+  const loop = (buf, f, q, type, g) => {
+    const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+    const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    const gn = ctx.createGain(); gn.gain.value = g;
+    s.connect(fl); fl.connect(gn); gn.connect(AU.master); s.start(); return gn;
+  };
+  AU.ambG = loop(bb, 420, 0.5, 'lowpass', 0.05);
+  AU.sloshG = loop(nb, 520, 0.8, 'bandpass', 0);
+}
+function setMute(m) {
+  S.mute = m; LS.set('mute', m);
+  if (!m) audioStart();
+  if (AU.ctx) AU.master.gain.setTargetAtTime(m ? 0 : 0.85, AU.ctx.currentTime, 0.05);
+}
+function audioUpdate() {
+  if (!AU.ctx || !AU.sloshG) return;
+  const t = AU.ctx.currentTime, e = clamp(Wt.energy / H * 0.28, 0, 0.24);
+  AU.sloshG.gain.setTargetAtTime(e, t, 0.12);
+}
+function sfx(type, k, x) {
+  const ctx = AU.ctx;
+  if (!ctx || S.mute || ctx.state !== 'running') return;
+  const now = ctx.currentTime, gap = { splash: 0.08, plip: 0.03, pop: 0.035, clink: 0.06, thud: 0.09, knock: 0.09, slosh: 0.4, bubbles: 0.4 }[type] || 0.05;
+  if (now - (AU.last[type] || 0) < gap) return;
+  AU.last[type] = now;
+  k = clamp(k, 0.05, 1.4);
+  const out = ctx.createGain();
+  if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(x / W * 2 - 1, -1, 1) * 0.7; out.connect(p); p.connect(AU.master); }
+  else out.connect(AU.master);
+  const envl = (g, t0, a, peak, dec) => { g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(peak, t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + dec); };
+  const noise = (t0, dur, f0, f1, q, peak, type) => {
+    const s = ctx.createBufferSource(); s.buffer = AU.noise;
+    const f = ctx.createBiquadFilter(); f.type = type || 'bandpass'; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t0); f.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    const g = ctx.createGain(); envl(g, t0, 0.008, peak, dur);
+    s.connect(f); f.connect(g); g.connect(out); s.start(t0, rnd(1.5)); s.stop(t0 + dur + 0.05);
+  };
+  const tone = (t0, wave, f0, f1, dur, peak) => {
+    const o = ctx.createOscillator(); o.type = wave;
+    o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    const g = ctx.createGain(); envl(g, t0, 0.004, peak, dur);
+    o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + dur + 0.05);
+  };
+  switch (type) {
+    case 'splash':
+      noise(now, 0.35 + 0.4 * k, 2800, 420, 0.8, 0.12 + 0.45 * k);
+      noise(now, 0.12, 6000, 2500, 0.7, 0.08 + 0.15 * k);
+      tone(now, 'sine', 190, 52, 0.22 + 0.1 * k, 0.12 + 0.3 * k);
+      for (let i = 0; i < 2 + 5 * k; i++) { const t0 = now + rnd(0.18, 0.75), f = rnd(700, 1500); tone(t0, 'sine', f, f * 1.9, 0.05, 0.03 + 0.04 * k); }
+      break;
+    case 'plip': { const f = rnd(650, 1500); tone(now, 'sine', f, f * 1.9, 0.055, 0.03 + 0.06 * k); break; }
+    case 'pop': { const f = rnd(900, 1900); tone(now, 'sine', f, f * 2.2, 0.03, 0.025 + 0.04 * k); break; }
+    case 'clink': {
+      const b = rnd(1250, 1750);
+      [[1, 0.7, 0.16], [2.76, 0.4, 0.1], [5.4, 0.22, 0.07], [8.93, 0.12, 0.05]].forEach(([m, d, p]) => tone(now, 'sine', b * m, b * m * 0.995, d * (0.6 + k * 0.5), p * k));
+      break;
+    }
+    case 'thud': noise(now, 0.2, 420, 110, 0.9, 0.18 * k); tone(now, 'sine', 100, 48, 0.22, 0.3 * k); break;
+    case 'knock': tone(now, 'triangle', 210, 120, 0.12, 0.16 * k); noise(now, 0.05, 3000, 1200, 1, 0.08 * k); break;
+    case 'slosh': noise(now, 0.7, 1300, 260, 0.6, 0.14 + 0.25 * k); noise(now + 0.05, 0.4, 3500, 900, 0.7, 0.06 * k); break;
+    case 'bubbles': for (let i = 0; i < 14; i++) { const t0 = now + rnd(0, 1.3), f = rnd(500, 1300); tone(t0, 'sine', f, f * 2, 0.04, rnd(0.02, 0.05)); } break;
+  }
+}
+
+/* ============ §6 rendering ============ */
+/* Two Canvas 2D layers go to the GPU as textures: the static page (background, headline, sand, rocks)
+   and the moving life (plants, fish, crab, bubbles, spray). One WebGL2 pass then adds the water
+   (absorption, caustics, light shafts, surface line) and the glass digits (bevel, refraction,
+   dispersion, fresnel, side walls). */
+const cv = $('gl');
+const cStat = document.createElement('canvas'), xStat = cStat.getContext('2d');
+const cDyn = document.createElement('canvas'), xDyn = cDyn.getContext('2d');
+let gl = null, prog = null, texStat = null, texDyn = null, texSurf = null, U = {}, rs = 1, dynS = 0.7, textBox = { bottom: 300 };
+
+const VS = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
+const FS = `#version 300 es
+precision highp float;
+uniform sampler2D uStat, uDyn; uniform highp sampler2D uSurf;
+uniform vec2 uRes, uCss; uniform float uN, uDx, uT, uHd, uDark;
+uniform vec4 uDig[3]; uniform vec2 uOff[3]; uniform vec2 uExt;
+uniform vec3 uWA, uWB;
+out vec4 o;
+float sdBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+float sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+float smin(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+float sdDigit(vec2 p, float kind){
+  if (kind < 0.5) { float s = sdSeg(p, vec2(0.0, -0.18), vec2(0.0, 0.18)) - 0.32; return abs(s + 0.085) - 0.085; }
+  float a = sdBox(p - vec2(0.13, 0.0), vec2(0.085, 0.5), 0.03);
+  float b = sdBox(p - vec2(-0.015, 0.2), vec2(0.315, 0.08), 0.03);
+  float c = sdSeg(p, vec2(-0.29, 0.17), vec2(0.1, -0.46)) - 0.08;
+  return smin(smin(a, b, 0.02), c, 0.02);
+}
+float tex1(int i){ return texelFetch(uSurf, ivec2(clamp(i, 0, int(uN) - 1), 0), 0).r; }
+float surfY(float x){
+  float c = x / uDx - 0.5, fi = floor(c), f = c - fi; int i = int(fi);
+  float p0 = tex1(i - 1), p1 = tex1(i), p2 = tex1(i + 1), p3 = tex1(i + 2);
+  return p1 + 0.5 * f * (p2 - p0 + f * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + f * (3.0 * (p1 - p2) + p3 - p0)));
+}
+vec2 h2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
+float cell(vec2 x, float t){
+  vec2 n = floor(x), f = fract(x); float m1 = 8.0, m2 = 8.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = vec2(float(i), float(j)), r = g + 0.5 + 0.45 * sin(t + 6.2831 * h2(n + g)) - f; float d = dot(r, r);
+    if (d < m1) { m2 = m1; m1 = d; } else if (d < m2) m2 = d;
+  }
+  return sqrt(m2) - sqrt(m1);
+}
+float caustic(vec2 p, float t){
+  float a = cell(p * 0.011 + vec2(t * 0.04, 0.0), t * 0.7), b = cell(p * 0.019 + vec2(-t * 0.03, t * 0.02), t * 0.9 + 1.7);
+  return pow(1.0 - smoothstep(0.0, 0.32, a), 3.0) * 0.65 + pow(1.0 - smoothstep(0.0, 0.26, b), 3.0) * 0.45;
+}
+vec3 scene(vec2 p){
+  vec2 uv = p / uCss; vec3 s = texture(uStat, uv).rgb; vec4 d = texture(uDyn, uv);
+  return s * (1.0 - d.a) + d.rgb;
+}
+vec3 water(vec3 col, vec2 p, float sy){
+  float d = p.y - sy;
+  float line = exp(-d * d / 2.2);
+  if (d <= 0.0) return col + line * vec3(0.75, 0.95, 1.0) * 0.55;
+  float dn = clamp(d / max(1.0, uCss.y - sy), 0.0, 1.0);
+  vec3 wc = mix(uWA, uWB, smoothstep(0.0, 1.0, dn * 1.15));
+  vec3 tr = exp(-d * vec3(0.0022, 0.0008, 0.0005) * 900.0 / uCss.y);
+  float fog = 1.0 - exp(-d * 0.0016 * 900.0 / uCss.y);
+  col = col * tr * vec3(0.82, 0.96, 1.0);
+  col = mix(col, wc, fog * 0.82);
+  float rays = pow(0.5 + 0.5 * sin((p.x + d * 0.42) * 0.012 + uT * 0.25), 3.0) * pow(0.5 + 0.5 * sin((p.x + d * 0.42) * 0.029 - uT * 0.41 + 1.3), 2.0);
+  col += vec3(0.55, 0.9, 1.0) * rays * 0.16 * exp(-d * 0.0035) * (1.0 - 0.4 * uDark);
+  col += vec3(0.7, 0.95, 1.0) * caustic(p + vec2(d * 0.15, 0.0), uT) * (0.025 + 0.085 * exp(-d * 0.006) + 0.11 * smoothstep(0.62, 0.92, dn)) * (1.0 - 0.25 * (1.0 - uDark));
+  col += vec3(0.55, 0.9, 1.0) * 0.1 * exp(-d / 12.0) + line * vec3(0.8, 0.97, 1.0) * 0.6;
+  return col;
+}
+mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes * uCss;
+  float sy = surfY(p.x);
+  float dd = p.y - sy;
+  vec2 wob = dd > 0.0 ? vec2(sin(p.y * 0.045 + uT * 1.7), cos(p.x * 0.038 + uT * 1.3)) * 1.4 * smoothstep(0.0, 30.0, dd) : vec2(0.0);
+  vec3 col = water(scene(p + wob), p, sy);
+  vec3 L = normalize(vec3(-0.45, -0.75, 0.55));
+  for (int i = 0; i < 3; i++) {
+    vec4 D = uDig[i];
+    vec2 rel = p - D.xy;
+    if (dot(rel, rel) > pow(uHd * 0.8 + length(uExt), 2.0)) continue;
+    mat2 Ri = rot(-D.z);
+    vec2 q = Ri * rel / uHd + uOff[i];
+    float d = sdDigit(q, D.w) * uHd;
+    vec2 eL = Ri * uExt / uHd;
+    if (d > 0.0) {                                  /* side wall of the glass slab */
+      float hit = -1.0;
+      for (int k = 1; k <= 6; k++) { float tt = float(k) / 6.0; if (sdDigit(q - eL * tt, D.w) < 0.0) { hit = tt; break; } }
+      if (hit > 0.0) {
+        vec2 o2 = p + uExt * 0.9;
+        vec3 g = vec3(scene(o2 + vec2(1.5, 0)).r, scene(o2).g, scene(o2 - vec2(1.5, 0)).b);
+        vec3 side = g * vec3(0.55, 0.72, 0.8) + vec3(0.04, 0.09, 0.12) * (1.4 - hit);
+        side += vec3(0.7, 0.95, 1.0) * 0.18 * smoothstep(0.75, 1.0, hit);
+        col = mix(col, water(side, p, sy), 0.92);
+      }
+      if (d > 1.0) continue;
+    }
+    float e = 0.0015;
+    vec2 gq = vec2(sdDigit(q + vec2(e, 0.0), D.w) - sdDigit(q - vec2(e, 0.0), D.w), sdDigit(q + vec2(0.0, e), D.w) - sdDigit(q - vec2(0.0, e), D.w));
+    vec2 gw = rot(D.z) * normalize(gq + 1e-6);
+    float di = -d, bw = uHd * 0.075, s = 1.0 - clamp(di / bw, 0.0, 1.0);
+    vec3 n = normalize(vec3(gw * (s * s * 1.6 + 0.04), 1.0));
+    vec2 off = -n.xy * uHd * 0.11 - uExt * 0.35;
+    vec3 bg = vec3(scene(p + off * 1.0).r, scene(p + off * 1.045).g, scene(p + off * 1.09).b);
+    vec3 gc = bg * vec3(0.9, 0.98, 1.02) + vec3(0.025, 0.045, 0.06);
+    float fr = 0.04 + 0.96 * pow(1.0 - n.z, 4.0);
+    vec3 envc = mix(vec3(0.55, 0.75, 0.85), vec3(1.0), clamp(0.5 - n.y * 0.8, 0.0, 1.0));
+    gc = mix(gc, envc, clamp(fr * 1.4, 0.0, 0.85));
+    vec3 R = reflect(vec3(0.0, 0.0, -1.0), n);
+    gc += vec3(1.0) * pow(max(dot(R, L), 0.0), 70.0) * 1.3 + vec3(0.8, 0.95, 1.0) * pow(max(dot(R, L), 0.0), 8.0) * 0.12;
+    gc *= 1.0 - 0.3 * exp(-di / 1.3);
+    gc += vec3(0.85, 0.97, 1.0) * 0.45 * exp(-pow(di - 2.6, 2.0) / 1.6) * max(0.0, dot(gw, vec2(-0.55, -0.83)));
+    float a = clamp(0.5 - d, 0.0, 1.0);
+    col = mix(col, water(gc, p, sy), a);
+  }
+  o = vec4(col, 1.0);
+}`;
+function glInit() {
+  try { gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' }); } catch (e) { gl = null; }
+  if (!gl) return false;
+  const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  try {
+    prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  } catch (e) { console.warn('sunken404: shader', e); gl = null; return false; }
+  gl.useProgram(prog);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ['uStat', 'uDyn', 'uSurf', 'uRes', 'uCss', 'uN', 'uDx', 'uT', 'uHd', 'uDark', 'uDig', 'uOff', 'uExt', 'uWA', 'uWB']) U[n] = gl.getUniformLocation(prog, n);
+  const mk = (unit, filter) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+  texStat = mk(0, gl.LINEAR); texDyn = mk(1, gl.LINEAR); texSurf = mk(2, gl.NEAREST);
+  gl.uniform1i(U.uStat, 0); gl.uniform1i(U.uDyn, 1); gl.uniform1i(U.uSurf, 2);
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); ctxLost = true; });
+  cv.addEventListener('webglcontextrestored', () => { ctxLost = false; glInit(); sizeAll(); });
+  return true;
+}
+let ctxLost = false;
+
+/* text layout for the headline drawn into the scene; returns lines */
+function wrap(c, text, maxW) {
+  const words = text.split(' '), lines = []; let cur = '';
+  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (c.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur); return lines;
+}
+/* Brave's fingerprint shield reports a fake window position (a few px from 0, 0): dragging the window can't be seen */
+const braveFake = !!navigator.brave && Math.abs(screenX) <= 10 && Math.abs(screenY) <= 10;
+const subText = T => coarse ? T.subM : braveFake ? T.subB : T.subD;
+function layoutText() {
+  const T = TXT[S.lang], c = xStat;
+  const fs = clamp(Math.min(W * 0.062, H * 0.085), 27, 66), ss = clamp(fs * 0.3, 14.5, 19.5), maxW = Math.min(W - 40, 820);
+  c.font = `800 ${fs}px ${getComputedStyle(document.body).getPropertyValue('--sans')}`;
+  const hl = wrap(c, T.h1, maxW), hlW = Math.max(...hl.map(l => c.measureText(l).width));
+  c.font = `400 ${ss}px ${getComputedStyle(document.body).getPropertyValue('--sans')}`;
+  const sl = wrap(c, subText(T), Math.min(maxW, 640));
+  const top = Math.max(56, H * 0.1), lh = fs * 1.08, slh = ss * 1.5;
+  const bottom = top + hl.length * lh + 14 + sl.length * slh;
+  textBox = { fs, ss, hl, hlW, sl, top, lh, slh, bottom, home: bottom + 22 };
+  return textBox;
+}
+function drawStatic() {
+  const c = xStat, w = cStat.width, h = cStat.height, k = w / W, light = S.light;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  const g = c.createLinearGradient(0, 0, 0, h);
+  if (light) { g.addColorStop(0, '#f1f7fa'); g.addColorStop(1, '#d6e8ef'); } else { g.addColorStop(0, '#0a1322'); g.addColorStop(1, '#10263a'); }
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.setTransform(k, 0, 0, k, 0, 0);
+  /* faint page grid, so the sunken page reads as a page */
+  c.strokeStyle = light ? 'rgba(13,60,80,.06)' : 'rgba(160,210,235,.05)'; c.lineWidth = 1;
+  c.beginPath(); for (let x = 32; x < W; x += 32) { c.moveTo(x, 0); c.lineTo(x, H); } for (let y = 32; y < H; y += 32) { c.moveTo(0, y); c.lineTo(W, y); } c.stroke();
+  /* headline + subline */
+  const tb = layoutText(), sans = getComputedStyle(document.body).getPropertyValue('--sans');
+  c.textAlign = 'center'; c.textBaseline = 'top';
+  c.font = `800 ${tb.fs}px ${sans}`; c.fillStyle = light ? '#0d2433' : '#e9f4f9';
+  tb.hl.forEach((l, i) => c.fillText(l, W / 2, tb.top + i * tb.lh));
+  c.font = `400 ${tb.ss}px ${sans}`; c.fillStyle = light ? '#45687a' : '#93b6c7';
+  const sy = tb.top + tb.hl.length * tb.lh + 14;
+  tb.sl.forEach((l, i) => c.fillText(l, W / 2, sy + i * tb.slh));
+  /* sand */
+  c.beginPath(); c.moveTo(0, H);
+  for (let x = 0; x <= W; x += 6) c.lineTo(x, sandY(x));
+  c.lineTo(W, H); c.closePath();
+  const sg = c.createLinearGradient(0, sandY(W / 2) - 30, 0, H);
+  sg.addColorStop(0, '#e2c48e'); sg.addColorStop(0.35, '#c9a66d'); sg.addColorStop(1, '#8f7249');
+  c.fillStyle = sg; c.fill();
+  c.save(); c.clip();
+  for (let i = 0; i < W * 0.9; i++) {
+    const x = rnd(W), y = sandY(x) + rnd(2, H - sandY(x));
+    c.fillStyle = Math.random() < 0.5 ? 'rgba(255,240,205,.35)' : 'rgba(90,65,30,.25)'; c.fillRect(x, y, rnd(1, 2.4), rnd(1, 2.4));
+  }
+  c.restore();
+  c.strokeStyle = 'rgba(255,245,215,.45)'; c.lineWidth = 1.5; c.beginPath();
+  for (let x = 0; x <= W; x += 6) x ? c.lineTo(x, sandY(x) + 1) : c.moveTo(x, sandY(x) + 1); c.stroke();
+  /* rocks */
+  for (const r of rocks) {
+    const by = sandY(r.x) + r.h * 0.3, pts = 9; c.beginPath();
+    for (let i = 0; i <= pts; i++) {
+      const a = Math.PI + Math.PI * i / pts, j = 0.82 + 0.18 * Math.sin(r.seed + i * 2.3);
+      const x = r.x + Math.cos(a) * r.w * 0.5 * j, y = by + Math.sin(a) * r.h * j;
+      i ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+    c.closePath();
+    const rg = c.createLinearGradient(r.x - r.w * 0.3, by - r.h, r.x + r.w * 0.3, by);
+    rg.addColorStop(0, `hsl(205,10%,${r.l + 14}%)`); rg.addColorStop(1, `hsl(210,14%,${r.l - 12}%)`);
+    c.fillStyle = rg; c.fill();
+    c.fillStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.ellipse(r.x - r.w * 0.12, by - r.h * 0.72, r.w * 0.18, r.h * 0.12, -0.3, 0, 6.29); c.fill();
+  }
+  if (gl) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texStat); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cStat); }
+  placeDom();
+}
+let dynAlloc = false;
+const DG = new Float32Array(12), OF = new Float32Array(6);
+function render(t) {
+  if (!gl || ctxLost) return;
+  const c = xDyn;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cDyn.width, cDyn.height);
+  c.setTransform(cDyn.width / W, 0, 0, cDyn.height / H, 0, 0);
+  drawLife(c, t);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texDyn);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  if (!dynAlloc) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cDyn); dynAlloc = true; }
+  else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, cDyn);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texSurf);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, Wt.N, 1, 0, gl.RED, gl.FLOAT, Wt.surf);
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.uniform2f(U.uRes, cv.width, cv.height); gl.uniform2f(U.uCss, W, H);
+  gl.uniform1f(U.uN, Wt.N); gl.uniform1f(U.uDx, Wt.dx); gl.uniform1f(U.uT, t); gl.uniform1f(U.uHd, Hd); gl.uniform1f(U.uDark, S.light ? 0 : 1);
+  const dg = DG, of = OF;
+  for (let i = 0; i < 3; i++) {
+    const d = digits[i];
+    if (d) { dg.set([d.x, d.y, d.a, d.kind], i * 4); of.set([d.sh.cx, d.sh.cy], i * 2); } else dg.set([-1e5, -1e5, 0, 0], i * 4);
+  }
+  gl.uniform4fv(U.uDig, dg); gl.uniform2fv(U.uOff, of);
+  gl.uniform2f(U.uExt, Hd * 0.06, Hd * 0.045);
+  if (S.light) { gl.uniform3f(U.uWA, 0.36, 0.78, 0.85); gl.uniform3f(U.uWB, 0.07, 0.34, 0.5); }
+  else { gl.uniform3f(U.uWA, 0.1, 0.47, 0.6); gl.uniform3f(U.uWB, 0.02, 0.13, 0.25); }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+/* ============ §7 sizing, text, panel, keyboard, pointer ============ */
+const P = { x: -1e4, y: -1e4, vx: 0, vy: 0, down: false, body: null, inside: false, id: -1, t: 0, moved: false };
+const stage = $('stage'), panel = $('panel');
+const ST = { sx: 0, sc: 1, shakeT: -1 };
+let rsMax = 1, decorW = 0, decorH = 0;
+$('stage').appendChild($('cta'));
+const autoLevel = () => clamp(1 - (textBox.home + 58 + 0.4 * Hd) / H, 0.28, 0.56);   /* floating digits stay clear of the button */
+const targetLevel = () => S.level === null ? autoLevel() : S.level;
+function sizeAll() {
+  const oW = W, oH = H;
+  W = innerWidth; H = innerHeight;
+  Hd = clamp(Math.min(H * 0.27, W * 0.25), 64, 250);
+  G0 = 6200 * clamp(H / 900, 0.6, 1.3);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  rsMax = Math.min(1, Math.sqrt(2.4e6 / (W * H * dpr * dpr)));
+  rs = Math.min(rs, rsMax);
+  cv.width = cStat.width = Math.max(1, Math.round(W * dpr * rs)); cv.height = cStat.height = Math.max(1, Math.round(H * dpr * rs));
+  cDyn.width = Math.max(1, Math.round(W * dynS * Math.min(dpr, 1.5))); cDyn.height = Math.max(1, Math.round(H * dynS * Math.min(dpr, 1.5))); dynAlloc = false;
+  layoutText();
+  if (!decorW) S.levelCur = targetLevel();
+  waterInit();
+  for (const d of digits) { scaleDigit(d); d.x *= W / oW; d.y *= H / oH; }
+  if (!decorW || Math.abs(W - decorW) > decorW * 0.3 || Math.abs(H - decorH) > decorH * 0.3) { makeDecor(); decorW = W; decorH = H; }
+  else {
+    const kx = W / decorW, ky = H / decorH;
+    for (const a of [rocks, weeds]) for (const o of a) o.x *= kx;
+    for (const f of fish) { f.x *= kx; f.y *= ky; f.wx *= kx; f.wy *= ky; }
+    crab.x *= kx; crab.tx *= kx; bubblerX *= kx; decorW = W; decorH = H;
+  }
+  WF.on = false;
+  drawStatic();
+  if (S.level === null) syncSliders();
+}
+function placeDom() {
+  $('cta').style.top = textBox.home + 'px';
+}
+function applyLang() {
+  const T = TXT[S.lang];
+  document.documentElement.lang = S.lang; document.title = T.title;
+  $('h1').textContent = T.h1; $('sub').textContent = subText(T);
+  $('homet').textContent = isDump ? T.homeDump : T.home;
+  let path = location.pathname;
+  try { path = decodeURIComponent(path); } catch (e) {}
+  if (path.length > 46) path = path.slice(0, 44) + '…';
+  $('path').textContent = /^\/404(\.html)?$/.test(location.pathname) ? T.p404 : T.pMiss(path);
+  $('langs').setAttribute('aria-label', T.lang);
+  $('lde').setAttribute('aria-pressed', S.lang === 'de'); $('len').setAttribute('aria-pressed', S.lang === 'en');
+  panel.setAttribute('aria-label', T.panel); $('pt').textContent = T.panel; $('tog').setAttribute('aria-label', T.collapse);
+  const lab = { bw: 'wave', bs: 'shake', bt: 'tilt', bd: 'toss', bb: 'bubbles', bm: 'sound', br: 'reset', bf: 'full' };
+  for (const id in lab) $(id).firstElementChild.textContent = T[lab[id]];
+  $('llv').textContent = T.level; $('lgr').textContent = T.grav;
+  $('hint').textContent = coarse ? '' : T.hint + (braveFake ? '\n\n' + T.brave : ''); $('hint').hidden = coarse;
+  if (!$('motion').dataset.state) $('motion').textContent = T.motion;
+  else $('motion').textContent = T[$('motion').dataset.state];
+  if (gl) drawStatic();
+}
+function syncSliders() {
+  const lv = Math.round(targetLevel() * 100);
+  $('lv').value = lv; $('olv').textContent = lv + ' %';
+  $('gr').value = S.grav; $('ogr').textContent = S.grav.toFixed(2).replace(/0$/, '') + '×';
+}
+function setTilt(on) {
+  S.tilt = on; document.body.classList.toggle('tilt', on); $('bt').setAttribute('aria-pressed', on);
+  if (!on) TL.target = 0;
+}
+function doWave() {
+  const side = (doWave.n = (doWave.n || 0) + 1) % 2;
+  waterBump(side ? W : 0, H * (reduced ? 0.05 : 0.11), W * 0.07);
+  sfx('slosh', 0.6, side ? W : 0);
+}
+function doShake() { SH.t = 0; if (!reduced) ST.shakeT = 0; sfx('slosh', 0.5, W / 2); }
+function resetAll() {
+  S.level = null; S.grav = 1; setTilt(false); SH.t = NU.t = -1;
+  drops.length = 0; bubbles.length = 0;
+  S.levelCur = targetLevel(); waterCalm();
+  resetDigits(!reduced);
+  syncSliders();
+}
+function act(k) {
+  audioStart();
+  switch (k) {
+    case 'w': doWave(); break;
+    case 's': doShake(); break;
+    case 't': setTilt(!S.tilt); break;
+    case 'd': tossDigit(); break;
+    case 'b': bubbleBurst(); break;
+    case 'm': setMute(!S.mute); $('bm').setAttribute('aria-pressed', !S.mute); break;
+    case 'r': resetAll(); break;
+    case 'f': if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); break;
+  }
+}
+function wireUi() {
+  const map = { bw: 'w', bs: 's', bt: 't', bd: 'd', bb: 'b', bm: 'm', br: 'r', bf: 'f' };
+  for (const id in map) $(id).addEventListener('click', () => act(map[id]));
+  if (!document.documentElement.requestFullscreen) $('bf').hidden = true;
+  $('bm').setAttribute('aria-pressed', !S.mute);
+  $('lde').onclick = () => { S.lang = 'de'; LS.set('lang', 'de'); applyLang(); };
+  $('len').onclick = () => { S.lang = 'en'; LS.set('lang', 'en'); applyLang(); };
+  $('lv').addEventListener('input', e => { S.level = e.target.value / 100; $('olv').textContent = e.target.value + ' %'; });
+  $('gr').addEventListener('input', e => { S.grav = +e.target.value; syncSliders(); });
+  syncSliders();
+  /* panel: collapsible, draggable by its header, remembered */
+  /* starts collapsed on phones and wherever the open panel would cover the headline; only a click is remembered */
+  const over = W / 2 + textBox.hlW / 2 + 16 > W - (panel.offsetWidth || 252) - 16;
+  const col = LS.get('panelCol', W < 640 || coarse || over);
+  const setCol = (c, save) => { panel.classList.toggle('collapsed', c); $('tog').setAttribute('aria-expanded', !c); if (save) LS.set('panelCol', c); };
+  setCol(col);
+  $('tog').addEventListener('click', e => { e.stopPropagation(); setCol(!panel.classList.contains('collapsed'), true); });
+  const pos = LS.get('panelPos', null);
+  const place = (x, y) => {
+    const r = panel.getBoundingClientRect();
+    x = clamp(x, 4, innerWidth - r.width - 4); y = clamp(y, 4, innerHeight - r.height - 4);
+    panel.style.left = x + 'px'; panel.style.top = y + 'px'; panel.style.right = 'auto'; panel.style.bottom = 'auto';
+    return [x, y];
+  };
+  if (pos && pos[0] < innerWidth - 60 && pos[1] < innerHeight - 40) place(pos[0], pos[1]);
+  let drag = null;
+  $('ph').addEventListener('pointerdown', e => {
+    if (e.target.closest('#tog')) return;
+    const r = panel.getBoundingClientRect(); drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId };
+    $('ph').setPointerCapture(e.pointerId);
+  });
+  $('ph').addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) place(e.clientX - drag.dx, e.clientY - drag.dy); });
+  const endDrag = () => { if (!drag) return; drag = null; const r = panel.getBoundingClientRect(); LS.set('panelPos', [r.left, r.top]); };
+  $('ph').addEventListener('pointerup', endDrag); $('ph').addEventListener('pointercancel', endDrag);
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = e.target.tagName;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      if (tag === 'INPUT') return;
+      const dir = e.key === 'ArrowRight' ? 1 : -1;
+      if (S.tilt) TL.target = clamp(TL.target + dir * 0.04, -0.16, 0.16); else { NU.t = 0; NU.dir = dir; }
+      audioStart(); e.preventDefault(); return;
+    }
+    if (tag === 'INPUT' && e.target.type !== 'range') return;
+    const k = e.key.toLowerCase();
+    if ('wstdbmrf'.includes(k) && k.length === 1) { act(k); }
+  });
+  /* pointer on the tank: grab a digit, or dip a finger in the water */
+  const toTank = e => {
+    const cx = e.clientX - W / 2 - ST.sx, cy = e.clientY - H / 2, a = -TL.ang, c = Math.cos(a), s = Math.sin(a);
+    return [(c * cx - s * cy) / ST.sc + W / 2, (s * cx + c * cy) / ST.sc + H / 2];
+  };
+  const move = e => {
+    const [x, y] = toTank(e), t = e.timeStamp / 1000, dt = Math.max(0.004, t - P.t);
+    if (P.t) { const k = Math.min(1, dt / 0.035); P.vx = lerp(P.vx, (x - P.x) / dt, k); P.vy = lerp(P.vy, (y - P.y) / dt, k); }
+    P.x = x; P.y = y; P.t = t; P.moved = true;
+    if (S.tilt && !P.body) TL.target = clamp((e.clientX / W - 0.5) * 0.32, -0.16, 0.16);
+  };
+  cv.addEventListener('pointerdown', e => {
+    audioStart(); move(e); P.vx = P.vy = 0;
+    P.down = true; P.id = e.pointerId; cv.setPointerCapture(e.pointerId);
+    const hit = pickDigit(P.x, P.y);
+    if (hit) { P.body = hit.d; hit.d.grab = { lx: hit.lx, ly: hit.ly }; cv.classList.add('grabbing'); sfx('clink', 0.12, P.x); }
+    P.inside = !hit;
+    e.preventDefault();
+  });
+  cv.addEventListener('pointermove', e => {
+    move(e);
+    if (!P.down) cv.classList.toggle('can-grab', !!pickDigit(P.x, P.y));
+  });
+  const up = e => {
+    if (e.pointerId !== P.id) return;
+    if (P.body) {
+      const d = P.body, vmax = 4200 * clamp(H / 900, 0.6, 1.3), sp = Math.hypot(d.vx, d.vy);
+      if (sp > vmax) { d.vx *= vmax / sp; d.vy *= vmax / sp; }
+      d.grab = null; P.body = null;
+    }
+    P.down = false; P.inside = false; P.id = -1; cv.classList.remove('grabbing');
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('lostpointercapture', up);
+}
+
+/* ============ §8 phone motion, main loop, boot ============ */
+const MO = { lp: null, s: 0, r: 0, rKey: null, t: 0, cand: null, last: 0 };
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity;
+  if (!g || g.x === null || g.x === undefined) return;
+  const now = e.timeStamp / 1000, dt = MO.last ? clamp(now - MO.last, 0.005, 0.1) : 0.016; MO.last = now;
+  const deg = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0);
+  const th = deg * Math.PI / 180, raw = [-g.x, g.y];          /* "down" in portrait screen axes (spec sign) */
+  if (!MO.lp) MO.lp = raw.slice();
+  const k = 1 - Math.exp(-dt / 0.12);
+  MO.lp[0] += (raw[0] - MO.lp[0]) * k; MO.lp[1] += (raw[1] - MO.lp[1]) * k;
+  const rot = (v, s, r) => { const a = -r * th, c = Math.cos(a), sn = Math.sin(a); return [s * (v[0] * c - v[1] * sn), s * (v[0] * sn + v[1] * c)]; };
+  /* browsers disagree on signs and on the rotation: pick whichever makes gravity point down the screen
+     while the phone is held up (people hold phones upright), once per screen orientation */
+  const key = Math.round(deg / 90), mag = Math.hypot(MO.lp[0], MO.lp[1]);
+  if ((!MO.s || MO.rKey !== key) && mag > 6) {
+    let best = null;
+    for (const s of [1, -1]) for (const r of [1, -1]) { const c = rot(MO.lp, s, r); if (!best || c[1] > best.y + 0.5) best = { s, r, y: c[1] }; }
+    if (MO.cand && MO.cand.s === best.s && MO.cand.r === best.r) { MO.t += dt; if (MO.t > 0.5) { MO.s = best.s; MO.r = best.r; MO.rKey = key; } }
+    else { MO.cand = best; MO.t = 0; }
+  }
+  const s = MO.s || 1, r = MO.r || 1, c = rot(MO.lp, s, r), m = Math.hypot(c[0], c[1]);
+  const ang = clamp(m > 0.01 ? Math.atan2(c[0], c[1]) : 0, -0.61, 0.61) * smooth(2.5, 6, m);   /* flat phone = straight down */
+  PM.gx = Math.sin(ang); PM.gy = Math.cos(ang);
+  let ax, ay;
+  const a = e.acceleration;
+  if (a && a.x !== null && a.x !== undefined) { const v = rot([a.x, -a.y], s, r); ax = -v[0] / 9.81; ay = -v[1] / 9.81; }
+  else { const v = rot([raw[0] - MO.lp[0], raw[1] - MO.lp[1]], s, r); ax = v[0] / 9.81; ay = v[1] / 9.81; }
+  PM.ax = clamp(ax, -1.5, 1.5); PM.ay = clamp(ay, -1.5, 1.5);
+  PM.on = true;
+}
+function motionInit() {
+  if (!coarse || !('DeviceMotionEvent' in window)) return;
+  const btn = $('motion');
+  addEventListener('devicemotion', onMotion);
+  if (typeof DeviceMotionEvent.requestPermission !== 'function') return;
+  const no = () => { btn.dataset.state = 'motionNo'; btn.textContent = TXT[S.lang].motionNo; };
+  btn.onclick = () => {
+    audioStart();
+    DeviceMotionEvent.requestPermission().then(r => { if (r === 'granted') btn.hidden = true; else no(); }).catch(no);
+  };
+  setTimeout(() => { if (!PM.on) btn.hidden = false; }, 1200);   /* iOS: no events until the visitor allows them */
+}
+
+let raf = 0, last = 0, ema = 16.7, slowT = 0, fastT = 0;
+function stageTransform(dt) {
+  ST.sc += ((S.tilt ? 0.88 : 1) - ST.sc) * (1 - Math.exp(-dt * 8));
+  let sx = 0;
+  if (ST.shakeT >= 0) {
+    ST.shakeT += dt; const t = ST.shakeT;
+    sx = 11 * Math.sin(t * 2 * Math.PI * 6.5) * Math.exp(-t * 2.4) * smooth(0, 0.05, t);
+    if (t > 2) ST.shakeT = -1;
+  }
+  ST.sx = sx;
+  const a = TL.ang;
+  stage.style.transform = (Math.abs(sx) > 0.01 || Math.abs(a) > 1e-4 || ST.sc < 0.999) ? `translate(${sx.toFixed(2)}px,0) rotate(${a.toFixed(4)}rad) scale(${ST.sc.toFixed(4)})` : '';
+}
+function resizeGL() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = cStat.width = Math.max(1, Math.round(W * dpr * rs)); cv.height = cStat.height = Math.max(1, Math.round(H * dpr * rs));
+  drawStatic();
+}
+function quality(dt, ms) {
+  ema = lerp(ema, ms, 0.05);
+  if (ema > 26 && rs > 0.5) { slowT += dt; if (slowT > 1.5) { rs = Math.max(0.5, rs * 0.85); slowT = 0; resizeGL(); } } else slowT = 0;
+  if (ema < 15 && rs < rsMax - 0.01) { fastT += dt; if (fastT > 5) { rs = Math.min(rsMax, rs * 1.12); fastT = 0; resizeGL(); } } else fastT = 0;
+}
+function waterSettle() {
+  for (let n = 1; n <= Wt.M; n++) { Wt.s[n] = Wt.ramp[n] * env.fx / env.gy - Wt.Dn[n]; Wt.sv[n] = 0; }
+  waterStep(1e-4);
+}
+function presim(sec) {
+  const h = 1 / 60;
+  for (let t = 0; t < sec; t += h) { simTime += h; envUpdate(h); waterStep(h); bodiesStep(h); lifeStep(h, simTime); }
+  drops.length = 0; waterSettle();
+}
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  const ms = last ? Math.min(100, now - last) : 16.7; last = now;
+  const dt = Math.min(ms / 1000, 1 / 30);
+  if (dt <= 0) return;
+  simTime += dt;
+  if (!coarse) windowTrack(dt);
+  S.levelCur += (targetLevel() - S.levelCur) * (1 - Math.exp(-dt * 1.4));
+  envUpdate(dt);
+  waterStep(dt);
+  bodiesStep(dt);
+  lifeStep(dt, simTime);
+  sloshSpray(dt);
+  if (!P.moved) { const k = Math.exp(-dt * 18); P.vx *= k; P.vy *= k; }
+  P.moved = false;
+  stageTransform(dt);
+  audioUpdate();
+  render(simTime);
+  quality(dt, ms);
+}
+function boot() {
+  makeSprites();
+  if (!glInit()) { document.body.classList.add('nogl'); applyLang(); return; }
+  sizeAll();
+  const intro = Q.get('intro') === '1' || (!reduced && !webdriver && Q.get('intro') !== '0');
+  resetDigits(intro);
+  if (!intro) presim(2);
+  applyLang();
+  wireUi();
+  motionInit();
+  let rzq = false;
+  addEventListener('resize', () => { if (rzq) return; rzq = true; requestAnimationFrame(() => { rzq = false; sizeAll(); }); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { cancelAnimationFrame(raf); raf = 0; if (AU.ctx) AU.ctx.suspend(); }
+    else if (!raf) { last = 0; WF.on = false; raf = requestAnimationFrame(frame); if (AU.ctx && !S.mute) AU.ctx.resume(); }
+  });
+  const onTheme = e => { S.light = e.matches; drawStatic(); };
+  if (mqLight.addEventListener) mqLight.addEventListener('change', onTheme);
+  if (mqReduce.addEventListener) mqReduce.addEventListener('change', e => { reduced = e.matches; });
+  raf = requestAnimationFrame(frame);
+  /* read-only handle for tests and the curious */
+  window.__s404 = { Wt, digits, env, S, WF, P, PM, TL, SH, NU, get fps() { return 1000 / ema; }, get rs() { return rs; }, get Hd() { return Hd; }, get drops() { return drops.length; }, get bubbles() { return bubbles.length; }, get reduced() { return reduced; } };
+}
+boot();
+})();
+</script>
+</body>
+</html>
